@@ -60,6 +60,10 @@ public class LicenseEnforcementService {
         return hardstopEnabled && Objects.equals(resource.getLicenseEnforcement(), Handhevingstype.HARDSTOP.name());
     }
 
+    public boolean isHardStopEnforced(Resource resource) {
+        return isHardStop(resource);
+    }
+
     private List<Assignment> getAssignmentsByRole(Long roleId) {
         return assignmentRepository.findAssignmentsByRoleRefAndAssignmentRemovedDateIsNull(roleId);
     }

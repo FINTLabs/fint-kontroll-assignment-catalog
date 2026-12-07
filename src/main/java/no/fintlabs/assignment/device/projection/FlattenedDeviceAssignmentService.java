@@ -45,8 +45,12 @@ public class FlattenedDeviceAssignmentService {
     }
 
     public void createAndPublishFlattenedAssignmentsSync(Assignment assignment) {
+        createAndPublishFlattenedAssignmentsSync(assignment, true);
+    }
+
+    public void createAndPublishFlattenedAssignmentsSync(Assignment assignment, boolean recalculateUsage) {
         Set<FlattenedDeviceAssignment> newAssignments = createFlattenedAssignments(assignment);
-        saveAndPublishFlattenedAssignmentsBatch(new ArrayList<>(newAssignments));
+        saveAndPublishFlattenedAssignmentsBatch(new ArrayList<>(newAssignments), true, recalculateUsage);
     }
 
     public void updateApplicationResourceLocation(Assignment assignment) {
@@ -152,6 +156,14 @@ public class FlattenedDeviceAssignmentService {
             List<FlattenedDeviceAssignment> flattenedAssignmentsForUpdate,
             boolean publishPendingMemberships
     ) {
+        saveAndPublishFlattenedAssignmentsBatch(flattenedAssignmentsForUpdate, publishPendingMemberships, true);
+    }
+
+    private void saveAndPublishFlattenedAssignmentsBatch(
+            List<FlattenedDeviceAssignment> flattenedAssignmentsForUpdate,
+            boolean publishPendingMemberships,
+            boolean recalculateUsage
+    ) {
         if (flattenedAssignmentsForUpdate == null || flattenedAssignmentsForUpdate.isEmpty()) {
             log.info("saveAndPublish - 0 flattened assignments, nothing to do");
             return;
@@ -186,7 +198,9 @@ public class FlattenedDeviceAssignmentService {
             entityManager.clear();
         }
 
-        recalculateAssignedResources(affectedResourceRefs);
+        if (recalculateUsage) {
+            recalculateAssignedResources(affectedResourceRefs);
+        }
         log.info("saveAndPublish - Saved {} flattened assignments", flattenedAssignmentsForUpdate.size());
     }
 

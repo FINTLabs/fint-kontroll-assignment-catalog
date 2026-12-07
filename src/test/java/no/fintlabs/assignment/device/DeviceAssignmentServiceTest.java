@@ -3,9 +3,11 @@ package no.fintlabs.assignment.device;
 import no.fintlabs.applicationresourcelocation.ApplicationResourceLocationService;
 import no.fintlabs.applicationresourcelocation.NearestResourceLocationDto;
 import no.fintlabs.assignment.Assignment;
+import no.fintlabs.assignment.AssignmentCreationService;
 import no.fintlabs.assignment.AssignmentRepository;
 import no.fintlabs.assignment.exception.AssignmentException;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
+import no.fintlabs.assignment.user.projection.FlattenedAssignmentService;
 import no.fintlabs.device.group.DeviceGroup;
 import no.fintlabs.device.group.DeviceGroupAssignment;
 import no.fintlabs.device.group.DeviceGroupRepository;
@@ -19,6 +21,7 @@ import no.fintlabs.resource.ResourceRepository;
 import no.fintlabs.resource.ResourceAssignmentValidator;
 import no.fintlabs.user.User;
 import no.fintlabs.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -48,8 +51,17 @@ class DeviceAssignmentServiceTest {
     @Mock private ApplicationResourceLocationService applicationResourceLocationService;
     @Mock private OpaService opaService;
 
-    @InjectMocks
     private DeviceAssignmentService deviceAssignmentService;
+
+    @BeforeEach
+    void setUp() {
+        AssignmentCreationService creationService = new AssignmentCreationService(
+                assignmentRepository, mock(FlattenedAssignmentService.class),
+                flattenedDeviceAssignmentService);
+        deviceAssignmentService = new DeviceAssignmentService(deviceGroupRepository, userRepository, assignmentRepository,
+                resourceRepository, resourceAssignmentValidator, flattenedDeviceAssignmentService,
+                applicationResourceLocationService, opaService, licenseEnforcementService, creationService);
+    }
 
     @Captor
     private ArgumentCaptor<Assignment> assignmentCaptor;
@@ -84,7 +96,7 @@ class DeviceAssignmentServiceTest {
     @Test
     void createNewAssignment_shouldThrowNotFound_whenResourceMissing() {
         when(deviceGroupRepository.findById(100L)).thenReturn(Optional.of(group(100L)));
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L))
                 .thenThrow(new ResourceNotFoundException("Resource not found: 1"));
 
         assertThrows(ResourceNotFoundException.class, () ->
@@ -100,7 +112,7 @@ class DeviceAssignmentServiceTest {
         when(deviceGroupRepository.findById(100L)).thenReturn(Optional.of(group(100L)));
 
         Resource r = resource(1L, "R", null);
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L))
                 .thenThrow(new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "Resource 1 does not have entra group id set"));
 
         AssignmentException ex = assertThrows(AssignmentException.class, () ->
@@ -118,7 +130,7 @@ class DeviceAssignmentServiceTest {
 
         Resource r = resource(1L, "R", UUID.randomUUID());
         r.setStatus("INACTIVE");
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L))
                 .thenThrow(new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "Resource 1 is not active"));
 
         AssignmentException ex = assertThrows(AssignmentException.class, () ->
@@ -136,7 +148,7 @@ class DeviceAssignmentServiceTest {
         when(deviceGroupRepository.findById(100L)).thenReturn(Optional.of(group(100L)));
 
         Resource r = resource(1L, "R", UUID.randomUUID());
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).thenReturn(r);
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).thenReturn(r);
 
         when(assignmentRepository.findAssignmentsByDeviceGroupRefAndResourceRefAndAssignmentRemovedDateIsNull(100L, 1L))
                 .thenReturn(Optional.of(new Assignment()));
@@ -156,7 +168,7 @@ class DeviceAssignmentServiceTest {
 
         UUID azureGroupId = UUID.randomUUID();
         Resource r = resource(1L, "Resource A", azureGroupId);
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).thenReturn(r);
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).thenReturn(r);
 
         when(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(eq(1L), eq("ou-1")))
                 .thenReturn(Optional.empty());
@@ -179,7 +191,7 @@ class DeviceAssignmentServiceTest {
 
         UUID azureGroupId = UUID.randomUUID();
         Resource r = resource(1L, "Resource A", azureGroupId);
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).thenReturn(r);
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).thenReturn(r);
 
         NearestResourceLocationDto nearest = mock(NearestResourceLocationDto.class);
         when(nearest.orgUnitId()).thenReturn("nearest-ou");
@@ -197,6 +209,10 @@ class DeviceAssignmentServiceTest {
         Assignment saved = deviceAssignmentService.createNewAssignment(1L, "ou-1", 100L);
 
         assertNotNull(saved);
+        InOrder creationOrder = inOrder(resourceAssignmentValidator, assignmentRepository);
+        creationOrder.verify(resourceAssignmentValidator).getLockedActiveResourceOrThrow(1L);
+        creationOrder.verify(assignmentRepository)
+                .findAssignmentsByDeviceGroupRefAndResourceRefAndAssignmentRemovedDateIsNull(100L, 1L);
         assertEquals("dev-user", saved.getAssignerUserName());
         assertEquals(1L, saved.getResourceRef());
         assertEquals("Resource A", saved.getResourceName());
@@ -218,7 +234,7 @@ class DeviceAssignmentServiceTest {
 
         UUID azureGroupId = UUID.randomUUID();
         Resource r = resource(1L, "Resource A", azureGroupId);
-        when(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).thenReturn(r);
+        when(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).thenReturn(r);
 
         when(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(eq(1L), eq("ou-1")))
                 .thenReturn(Optional.empty());

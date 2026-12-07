@@ -15,6 +15,7 @@ public class AssignmentResource {
     private String resourceId;
     private String resourceName;
     private String resourceType;
+    private String licenseEnforcement;
     private Long assignmentRef;
     private String assignerUsername;
     private String assignerDisplayname;

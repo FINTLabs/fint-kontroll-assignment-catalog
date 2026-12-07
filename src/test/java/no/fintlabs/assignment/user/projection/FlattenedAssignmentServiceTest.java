@@ -106,6 +106,19 @@ public class FlattenedAssignmentServiceTest {
     }
 
     @Test
+    void bulkCreationSavesProjectionWithoutRecalculatingUsage() {
+        Assignment assignment = assignment(1L);
+        assignment.setResourceRef(42L);
+        when(flattenedAssignmentRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        flattenedAssignmentService.createForNewAssignment(assignment, false);
+
+        verify(flattenedAssignmentRepository).saveAll(any());
+        verify(flattenedAssignmentRepository).flush();
+        verifyNoInteractions(licenseEnforcementService);
+    }
+
+    @Test
     public void shouldCreateGroupAssignment_manual() {
         Assignment assignment = new Assignment();
         assignment.setId(1L);

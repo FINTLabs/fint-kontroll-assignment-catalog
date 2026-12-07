@@ -40,6 +40,7 @@ public class AssignmentController {
     private static final String DEVELOPER_ENDPOINTS_TAG = "Developer endpoints";
 
     private final AssignmentService assignmentService;
+    private final BulkAssignmentService bulkAssignmentService;
     private final FlattenedAssignmentService flattenedAssignmentService;
     private final UserEntraMembershipRepublisher membershipRepublisher;
     private final MembershipService membershipService;
@@ -52,6 +53,15 @@ public class AssignmentController {
         log.info("Creating assignment. Request - userRef: {}, roleRef: {}, deviceGroupRef: {}, resourceRef: {}, organizationUnitId: {}",
                 request.userRef, request.roleRef, request.deviceGroupRef, request.resourceRef, request.organizationUnitId);
         return createNewAssignment(request).toSimpleAssignment();
+    }
+
+    @PostMapping("/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<SimpleAssignment> createAssignments(@Valid @RequestBody BulkAssignmentRequest request) {
+        log.info("Creating {} bulk assignments for {} resources and {} {} targets",
+                request.resourceRefs().size() * request.assigneeRefs().size(),
+                request.resourceRefs().size(), request.assigneeRefs().size(), request.assigneeType());
+        return bulkAssignmentService.createAssignments(request);
     }
 
     @DeleteMapping("{id}")

@@ -34,6 +34,11 @@ public class FlattenedAssignmentService {
 
     @Transactional
     public void createForNewAssignment(Assignment assignment) {
+        createForNewAssignment(assignment, true);
+    }
+
+    @Transactional
+    public void createForNewAssignment(Assignment assignment, boolean recalculateUsage) {
         if (assignment.getId() == null) {
             log.error("Assignment id is null. Cannot create or update flattened assignment");
             return;
@@ -51,7 +56,7 @@ public class FlattenedAssignmentService {
         }
 
         if (!flattenedAssignments.isEmpty()) {
-            saveAndPublishFlattenedAssignmentsBatch(flattenedAssignments, true);
+            saveAndPublishFlattenedAssignmentsBatch(flattenedAssignments, true, recalculateUsage);
         }
     }
 
@@ -158,6 +163,11 @@ public class FlattenedAssignmentService {
     }
 
     void saveAndPublishFlattenedAssignmentsBatch(List<FlattenedAssignment> flattenedAssignmentsForUpdate, boolean publishPendingMemberships) {
+        saveAndPublishFlattenedAssignmentsBatch(flattenedAssignmentsForUpdate, publishPendingMemberships, true);
+    }
+
+    private void saveAndPublishFlattenedAssignmentsBatch(List<FlattenedAssignment> flattenedAssignmentsForUpdate,
+                                                        boolean publishPendingMemberships, boolean recalculateUsage) {
         log.info("saveAndPublish - {} flattened assignments", flattenedAssignmentsForUpdate.size());
         int batchSize = 800;
         Set<Long> affectedResourceRefs = new HashSet<>();
@@ -182,7 +192,9 @@ public class FlattenedAssignmentService {
         }
 
         flattenedAssignmentRepository.flush();
-        recalculateAssignedResources(affectedResourceRefs);
+        if (recalculateUsage) {
+            recalculateAssignedResources(affectedResourceRefs);
+        }
 
         log.info("saveAndPublish - Saved {} flattened assignments. membershipMessagesScheduled={}, affectedResources={}",
                 flattenedAssignmentsForUpdate.size(),

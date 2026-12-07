@@ -93,6 +93,7 @@ public class AssignmentResourceService {
         resourceAssignmentUser.setResourceRef(flattenedAssignment.getResourceRef());
         resourceAssignmentUser.setResourceName(resource.getResourceName());
         resourceAssignmentUser.setResourceType(resource.getResourceType());
+        resourceAssignmentUser.setLicenseEnforcement(resource.getLicenseEnforcement());
         resourceAssignmentUser.setAssignmentRef(flattenedAssignment.getAssignmentId());
         resourceAssignmentUser.setDirectAssignment(isDirectAssignment);
         resourceAssignmentUser.setDeletableAssignment(isDeletableAssignment);
