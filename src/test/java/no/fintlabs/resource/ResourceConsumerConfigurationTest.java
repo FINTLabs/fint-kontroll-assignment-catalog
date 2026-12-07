@@ -1,6 +1,7 @@
 package no.fintlabs.resource;
 
 import no.fintlabs.common.KafkaConsumerConfigurationDefaults;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 
@@ -20,8 +21,10 @@ class ResourceConsumerConfigurationTest {
     private final ResourceRepository resourceRepository = mock(ResourceRepository.class);
     private final ResourceService resourceService = mock(ResourceService.class);
     private final KafkaConsumerConfigurationDefaults kafkaConsumerConfigurationDefaults = mock(KafkaConsumerConfigurationDefaults.class);
+    private final ResourceCountRefreshScheduler resourceCountRefreshScheduler = mock(ResourceCountRefreshScheduler.class);
     private final ResourceConsumerConfiguration resourceConsumerConfiguration =
-            new ResourceConsumerConfiguration(resourceRepository, resourceService, kafkaConsumerConfigurationDefaults);
+            new ResourceConsumerConfiguration(resourceRepository, resourceService, kafkaConsumerConfigurationDefaults,
+                    resourceCountRefreshScheduler);
 
     @Test
     void processResourceShouldSkipIncomingInactiveResourceWhenUnchanged() {
@@ -71,6 +74,26 @@ class ResourceConsumerConfigurationTest {
         resourceConsumerConfiguration.processResource(record(resource));
 
         verify(resourceService, never()).save(resource);
+    }
+
+    @Test
+    void changingResourceEntraGroupSchedulesCountRefresh() {
+        Resource previous = Resource.builder().id(1L).identityProviderGroupObjectId(RESOURCE_ENTRA_ID).build();
+        Resource incoming = Resource.builder().id(1L).identityProviderGroupObjectId(UUID.randomUUID()).build();
+        when(resourceRepository.findById(1L)).thenReturn(Optional.of(previous));
+
+        resourceConsumerConfiguration.processResource(record(incoming));
+
+        verify(resourceCountRefreshScheduler).markDirty(1L);
+    }
+
+    @Test
+    void newResourceSchedulesCountRefresh() {
+        Resource incoming = Resource.builder().id(1L).identityProviderGroupObjectId(RESOURCE_ENTRA_ID).build();
+
+        resourceConsumerConfiguration.processResource(record(incoming));
+
+        verify(resourceCountRefreshScheduler).markDirty(1L);
     }
 
     private ConsumerRecord<String, Resource> record(Resource resource) {

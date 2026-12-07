@@ -6,7 +6,7 @@ import no.fintlabs.assignment.user.entra.UserEntraMembership;
 import no.fintlabs.assignment.user.entra.UserEntraMembershipRepository;
 import no.fintlabs.entra.membership.EntraMembershipSyncStatus;
 import no.fintlabs.entra.membership.MembershipStatus;
-import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import no.fintlabs.membership.Membership;
 import no.fintlabs.user.User;
 import org.junit.jupiter.api.Assertions;
@@ -43,7 +43,7 @@ public class FlattenedAssignmentServiceTest {
     private UserEntraMembershipPublisher assigmentEntityProducerService;
 
     @Mock
-    private LicenseEnforcementService licenseEnforcementService;
+    private ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @InjectMocks
     private FlattenedAssignmentService flattenedAssignmentService;
@@ -90,7 +90,7 @@ public class FlattenedAssignmentServiceTest {
         flattenedAssignmentService.terminateByIds(new LinkedHashSet<>(List.of(1L, 2L, 3L)));
 
         ArgumentCaptor<Long> resourceIds = ArgumentCaptor.forClass(Long.class);
-        verify(licenseEnforcementService, times(2)).recalculateAssignedResourcesForResource(resourceIds.capture());
+        verify(resourceCountRefreshScheduler, times(2)).markDirty(resourceIds.capture());
         assertEquals(List.of(10L, 20L), resourceIds.getAllValues());
     }
 
@@ -184,7 +184,7 @@ public class FlattenedAssignmentServiceTest {
 
         assertEquals(updatedUserEntraId, membership.getUserEntraId());
         verify(assigmentEntityProducerService).publish(membership, true);
-        verify(licenseEnforcementService).recalculateAssignedResourcesForResource(42L);
+        verify(resourceCountRefreshScheduler).markDirty(42L);
     }
 
     @Test
@@ -241,10 +241,13 @@ public class FlattenedAssignmentServiceTest {
         when(userEntraMembershipRepository.findByUserEntraIdAndResourceEntraId(newId, resourceId))
                 .thenReturn(Optional.empty());
 
-        flattenedAssignmentService.reconcileForRoleMembership(assignment(100L), roleMembership);
+        Assignment assignment = assignment(100L);
+        assignment.setResourceRef(42L);
+        flattenedAssignmentService.reconcileForRoleMembership(assignment, roleMembership);
 
         assertEquals(newId, entraMembership.getUserEntraId());
         verify(assigmentEntityProducerService, times(1)).publish(entraMembership, false);
+        verify(resourceCountRefreshScheduler).markDirty(42L);
     }
 
     @Test

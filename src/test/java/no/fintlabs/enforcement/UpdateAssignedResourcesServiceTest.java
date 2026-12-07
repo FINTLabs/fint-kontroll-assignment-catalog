@@ -31,11 +31,27 @@ class UpdateAssignedResourcesServiceTest {
     void updateAssignedResources_recalculatesEveryResourceInBatches() {
         when(resourceRepository.findIdsByIdGreaterThanOrderByIdAsc(eq(0L), any()))
                 .thenReturn(List.of(1L, 2L));
+        when(licenseEnforcementService.recalculateAssignedResourcesForResource(1L)).thenReturn(true);
+        when(licenseEnforcementService.recalculateAssignedResourcesForResource(2L)).thenReturn(true);
 
         int updatedResources = updateAssignedResourcesService.updateAssignedResources();
 
         assertThat(updatedResources).isEqualTo(2);
         verify(licenseEnforcementService).recalculateAssignedResourcesForResource(1L);
+        verify(licenseEnforcementService).recalculateAssignedResourcesForResource(2L);
+    }
+
+    @Test
+    void failedResourceDoesNotStopReconciliationOfOtherResources() {
+        when(resourceRepository.findIdsByIdGreaterThanOrderByIdAsc(eq(0L), any()))
+                .thenReturn(List.of(1L, 2L));
+        when(licenseEnforcementService.recalculateAssignedResourcesForResource(1L))
+                .thenThrow(new IllegalStateException("one resource failed"));
+        when(licenseEnforcementService.recalculateAssignedResourcesForResource(2L)).thenReturn(true);
+
+        int updatedResources = updateAssignedResourcesService.updateAssignedResources();
+
+        assertThat(updatedResources).isEqualTo(1);
         verify(licenseEnforcementService).recalculateAssignedResourcesForResource(2L);
     }
 }

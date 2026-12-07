@@ -13,7 +13,7 @@ import no.fintlabs.device.groupmembership.DeviceGroupMembership;
 import no.fintlabs.device.groupmembership.DeviceGroupMembershipRepository;
 import no.fintlabs.entra.membership.EntraMembershipSyncStatus;
 import no.fintlabs.entra.membership.MembershipStatus;
-import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +37,7 @@ public class FlattenedDeviceAssignmentService {
     private final DeviceEntraMembershipRepository deviceEntraMembershipRepository;
     private final AssignmentRepository assignmentRepository;
     private final DeviceRepository deviceRepository;
-    private final LicenseEnforcementService licenseEnforcementService;
+    private final ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @Async
     public void createAndPublishFlattenedAssignments(Assignment assignment) {
@@ -375,8 +375,7 @@ public class FlattenedDeviceAssignmentService {
     }
 
     private void recalculateAssignedResources(Long resourceRef) {
-        log.info("Recalculating assigned resources for resource {}", resourceRef);
-        licenseEnforcementService.recalculateAssignedResourcesForResource(resourceRef);
+        resourceCountRefreshScheduler.markDirty(resourceRef);
     }
 
     private void publishDeviceMemberships(Set<DeviceEntraMembership> membershipsToPublish) {

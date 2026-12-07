@@ -11,7 +11,7 @@ import no.fintlabs.assignment.device.entra.DeviceEntraMembership;
 import no.fintlabs.assignment.device.entra.DeviceEntraMembershipRepository;
 import no.fintlabs.device.groupmembership.DeviceGroupMembership;
 import no.fintlabs.device.groupmembership.DeviceGroupMembershipRepository;
-import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -49,7 +49,7 @@ class FlattenedDeviceAssignmentServiceTest {
     private AssignmentRepository assignmentRepository;
 
     @Mock
-    private LicenseEnforcementService licenseEnforcementService;
+    private ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @InjectMocks
     private FlattenedDeviceAssignmentService flattenedDeviceAssignmentService;

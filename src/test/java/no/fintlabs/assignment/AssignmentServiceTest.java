@@ -419,7 +419,7 @@ class AssignmentServiceTest {
     }
 
     @Test
-    void deactivateAssignmentsByResourceId_shouldRecalculateAssignedResourcesAfterDeactivation() {
+    void deactivateAssignmentsByResourceId_shouldLetProjectionScheduleCountRefresh() {
         Assignment roleAssignment = Assignment.builder()
                 .id(10L)
                 .roleRef(5L)
@@ -432,7 +432,7 @@ class AssignmentServiceTest {
 
         verify(assignmentRepository).saveAndFlush(roleAssignment);
         verify(flattenedAssignmentService).terminateForRemovedAssignment(roleAssignment, "Resource is no longer active");
-        verify(licenseEnforcementService).recalculateAssignedResources(roleAssignment);
+        verify(licenseEnforcementService, never()).recalculateAssignedResources(roleAssignment);
     }
 
     @Test

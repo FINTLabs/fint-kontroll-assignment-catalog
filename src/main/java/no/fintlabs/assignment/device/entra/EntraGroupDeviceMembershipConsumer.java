@@ -27,7 +27,7 @@ public class EntraGroupDeviceMembershipConsumer {
                         EntraDeviceGroupMembership.class,
                         processor::processBatch,
                         KafkaTopics.listenerConfigurationWithMaxPollRecords(MAX_POLL_RECORDS),
-                        kafkaConsumerConfigurationDefaults.defaultErrorHandler())
+                        kafkaConsumerConfigurationDefaults.batchErrorHandler())
                 .createContainer(KafkaTopics.eventTopicNameParameters(MembershipEventNames.ENTRA_DEVICE_GROUP_MEMBERSHIP));
     }
 }

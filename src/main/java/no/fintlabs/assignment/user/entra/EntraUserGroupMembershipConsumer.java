@@ -28,7 +28,7 @@ public class EntraUserGroupMembershipConsumer {
                         EntraUserGroupMembershipResult.class,
                         processor::processBatch,
                         KafkaTopics.listenerConfigurationWithMaxPollRecords(MAX_POLL_RECORDS),
-                        kafkaConsumerConfigurationDefaults.defaultErrorHandler())
+                        kafkaConsumerConfigurationDefaults.batchErrorHandler())
                 .createContainer(KafkaEventTopics.topicNameParameters(MembershipEventNames.ENTRA_USER_GROUP_MEMBERSHIP));
     }
 }

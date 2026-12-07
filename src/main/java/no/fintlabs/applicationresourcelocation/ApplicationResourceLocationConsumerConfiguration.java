@@ -2,6 +2,7 @@ package no.fintlabs.applicationresourcelocation;
 
 import lombok.extern.slf4j.Slf4j;
 import no.fintlabs.common.KafkaConsumerConfigurationDefaults;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import no.fintlabs.kafka.KafkaTopics;
 import no.novari.kafka.consuming.ParameterizedListenerContainerFactoryService;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -20,7 +21,8 @@ public class ApplicationResourceLocationConsumerConfiguration {
             ParameterizedListenerContainerFactoryService entityConsumerFactoryService,
             ApplicationResourceLocationRepository applicationResourceLocationRepository,
             ApplicationResourceLocationService applicationResourceLocationService,
-            KafkaConsumerConfigurationDefaults kafkaConsumerConfigurationDefaults) {
+            KafkaConsumerConfigurationDefaults kafkaConsumerConfigurationDefaults,
+            ResourceCountRefreshScheduler resourceCountRefreshScheduler) {
         return entityConsumerFactoryService.createRecordListenerContainerFactory(
                         ApplicationResourceLocation.class,
                         (ConsumerRecord<String, ApplicationResourceLocation> consumerRecord) -> {
@@ -43,13 +45,20 @@ public class ApplicationResourceLocationConsumerConfiguration {
 
                             if (existingOpt.isPresent()) {
                                 if (!existingOpt.get().equals(incoming)) {
+                                    incoming.setNumberOfResourcesAssigned(existingOpt.get().getNumberOfResourcesAssigned());
                                     applicationResourceLocationRepository.save(incoming);
+                                    resourceCountRefreshScheduler.markDirty(existingOpt.get().getApplicationResourceId());
+                                    resourceCountRefreshScheduler.markDirty(incoming.getApplicationResourceId());
                                     log.info("Updated ApplicationResourceLocation {}", incoming.getId());
                                 } else {
                                     log.info("ApplicationResourceLocation {} unchanged. Skipping update", incoming.getId());
                                 }
                             } else {
+                                if (incoming.getNumberOfResourcesAssigned() == null) {
+                                    incoming.setNumberOfResourcesAssigned(0L);
+                                }
                                 applicationResourceLocationRepository.save(incoming);
+                                resourceCountRefreshScheduler.markDirty(incoming.getApplicationResourceId());
                                 log.info("Created ApplicationResourceLocation {}", incoming.getId());
                             }
                         },

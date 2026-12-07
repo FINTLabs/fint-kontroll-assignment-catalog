@@ -78,9 +78,10 @@ public class RoleConsumer {
             log.info("Role id: {} already exists but has changes, updating role. Existing: {}, Incoming: {}", incomingRole.getId(), existingRole, incomingRole);
             if (incomingRole.getRoleStatus() != null && !incomingRole.getRoleStatus().equalsIgnoreCase(existingRole.getRoleStatus()) && incomingRole.getRoleStatus().equalsIgnoreCase("inactive")) {
                 assignmentService.deactivateAssignmentsByRole(incomingRole);
-                log.info("Removed assigned resources for Role id: {} updated : {}", incomingRole.getId(), licenseEnforcementService.recalculateAssignmentsForRole(incomingRole) ? "Success" : "Failure");
+                log.info("Deactivated assignments for role {}", incomingRole.getId());
             } else {
-                log.info("Assigned resources for Role id: {} updated : {}", incomingRole.getId(), licenseEnforcementService.recalculateAssignmentsForRole(incomingRole) ? "Success" : "Failure");
+                licenseEnforcementService.recalculateAssignmentsForRole(incomingRole);
+                log.info("Scheduled assigned resource count refresh for role {}", incomingRole.getId());
             }
 
             roleRepository.saveAndFlush(incomingRole);

@@ -43,6 +43,7 @@ public class LicenseEnforcementService {
     private final FlattenedDeviceAssignmentRepository flattenedDeviceAssignmentRepository;
     private final MembershipRepository membershipRepository;
     private final DeviceGroupMembershipRepository deviceGroupMembershipRepository;
+    private final ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @Value("${fint.kontroll.assignment-catalog.license-enforcement.hardstop-enable:true}")
     private boolean hardstopEnabled;
@@ -82,7 +83,7 @@ public class LicenseEnforcementService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .sorted()
-                .forEach(this::recalculateAssignedResourcesForResource);
+                .forEach(resourceCountRefreshScheduler::markDirty);
     }
 
     public boolean recalculateAssignedResources(Assignment assignment) {
@@ -207,18 +208,23 @@ public class LicenseEnforcementService {
     }
 
     private void persistCounts(Resource resource, AssignedResourceCounts counts) {
-        resource.setNumberOfResourcesAssigned(counts.resourceCount());
-
-        log.info("Total assigned resources for resource {} has been updated to {}",
-                resource.getResourceId(), counts.resourceCount());
+        boolean resourceChanged = !Objects.equals(resource.getNumberOfResourcesAssigned(), counts.resourceCount());
+        if (resourceChanged) {
+            resource.setNumberOfResourcesAssigned(counts.resourceCount());
+            resourceRepository.save(resource);
+            log.info("Total assigned resources for resource {} has been updated to {}",
+                    resource.getResourceId(), counts.resourceCount());
+        }
 
         counts.locationCounts().forEach(locationCount -> {
             ApplicationResourceLocation location = locationCount.location();
-            location.setNumberOfResourcesAssigned(locationCount.count());
-            applicationResourceLocationRepository.save(location);
+            boolean locationChanged = !Objects.equals(location.getNumberOfResourcesAssigned(), locationCount.count());
+            if (locationChanged) {
+                location.setNumberOfResourcesAssigned(locationCount.count());
+                applicationResourceLocationRepository.save(location);
+            }
             resourceAvailabilityPublishingComponent.updateResourceAvailability(location, resource);
         });
-        resourceRepository.save(resource);
     }
 
     private long resourceLimit(Resource resource) {
