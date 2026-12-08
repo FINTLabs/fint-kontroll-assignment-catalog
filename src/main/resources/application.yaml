@@ -13,6 +13,10 @@ fint:
         initial-delay: PT5M
         fixed-delay: PT24H
         response-timeout: 72
+      resource-count-refresh:
+        delay-ms: 30000
+        nightly-cron: '0 30 0 * * *'
+        nightly-zone: Europe/Oslo
       license-enforcement:
         hardstop-enable: true
     opa:

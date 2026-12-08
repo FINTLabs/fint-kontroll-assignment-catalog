@@ -60,6 +60,8 @@ class LicenseEnforcementServiceTest {
     private MembershipRepository membershipRepository;
     @Mock
     private DeviceGroupMembershipRepository deviceGroupMembershipRepository;
+    @Mock
+    private ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @InjectMocks
     private LicenseEnforcementService licenseEnforcementService;
@@ -104,30 +106,23 @@ class LicenseEnforcementServiceTest {
     }
 
     @Test
-    void roleRecalculationLocksResourcesInAscendingOrder() {
-        givenTwoResources();
+    void roleRecalculationMarksResourcesInAscendingOrder() {
         given(assignmentRepository.findAssignmentsByRoleRefAndAssignmentRemovedDateIsNull(7L))
                 .willReturn(assignmentsInReverseOrder());
 
         assertThat(licenseEnforcementService.recalculateAssignmentsForRole(Role.builder().id(7L).build())).isTrue();
 
-        verifyResourceLockOrder();
+        verifyDirtyOrder();
     }
 
     @Test
-    void deviceGroupRecalculationLocksResourcesInAscendingOrder() {
-        givenTwoResources();
+    void deviceGroupRecalculationMarksResourcesInAscendingOrder() {
         given(assignmentRepository.findAssignmentsByDeviceGroupRefAndAssignmentRemovedDateIsNull(7L))
                 .willReturn(assignmentsInReverseOrder());
 
         licenseEnforcementService.updateAssignedResourcesOnDeviceGroupUpdate(DeviceGroup.builder().id(7L).build());
 
-        verifyResourceLockOrder();
-    }
-
-    private void givenTwoResources() {
-        given(resourceRepository.lockByResourceId(1L)).willReturn(Resource.builder().id(1L).build());
-        given(resourceRepository.lockByResourceId(2L)).willReturn(Resource.builder().id(2L).build());
+        verifyDirtyOrder();
     }
 
     private List<Assignment> assignmentsInReverseOrder() {
@@ -137,9 +132,9 @@ class LicenseEnforcementServiceTest {
                 Assignment.builder().resourceRef(2L).build());
     }
 
-    private void verifyResourceLockOrder() {
+    private void verifyDirtyOrder() {
         ArgumentCaptor<Long> ids = ArgumentCaptor.forClass(Long.class);
-        verify(resourceRepository, times(2)).lockByResourceId(ids.capture());
+        verify(resourceCountRefreshScheduler, times(2)).markDirty(ids.capture());
         assertThat(ids.getAllValues()).containsExactly(1L, 2L);
     }
 
@@ -206,6 +201,21 @@ class LicenseEnforcementServiceTest {
         verify(resourceRepository).save(resource);
         verify(applicationResourceLocationRepository, never()).save(applicationResourceLocation);
         verify(resourceAvailabilityPublishingComponent, never()).updateResourceAvailability(applicationResourceLocation, resource);
+    }
+
+    @Test
+    void unchangedCountsDoNotWriteButStillPublishAvailability() {
+        resource.setNumberOfResourcesAssigned(5L);
+        applicationResourceLocation.setNumberOfResourcesAssigned(3L);
+        givenLockedResourceAndLocation();
+        givenActiveMembershipCounts(2L, 3L, 1L, 2L);
+
+        assertThat(licenseEnforcementService.recalculateAssignedResourcesForResource(1L)).isTrue();
+
+        verify(resourceRepository, never()).save(resource);
+        verify(applicationResourceLocationRepository, never()).save(applicationResourceLocation);
+        verify(resourceAvailabilityPublishingComponent)
+                .updateResourceAvailability(applicationResourceLocation, resource);
     }
 
     @Test

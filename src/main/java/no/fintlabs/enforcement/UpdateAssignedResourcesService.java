@@ -19,9 +19,10 @@ public class UpdateAssignedResourcesService {
     private final LicenseEnforcementService licenseEnforcementService;
 
     public int updateAssignedResources() {
-        log.info("Start updating assignedResources initiated by api call");
+        log.info("Start updating assignedResources");
         long lastProcessedId = 0L;
         int updatedResources = 0;
+        int failedResources = 0;
         List<Long> resourceIds;
 
         do {
@@ -29,15 +30,25 @@ public class UpdateAssignedResourcesService {
                     lastProcessedId,
                     PageRequest.of(0, RECONCILIATION_BATCH_SIZE));
 
-            resourceIds.forEach(licenseEnforcementService::recalculateAssignedResourcesForResource);
-            updatedResources += resourceIds.size();
+            for (Long resourceId : resourceIds) {
+                try {
+                    if (licenseEnforcementService.recalculateAssignedResourcesForResource(resourceId)) {
+                        updatedResources++;
+                    } else {
+                        failedResources++;
+                    }
+                } catch (RuntimeException exception) {
+                    failedResources++;
+                    log.error("Failed to reconcile assigned resources for resource {}", resourceId, exception);
+                }
+            }
 
             if (!resourceIds.isEmpty()) {
                 lastProcessedId = resourceIds.getLast();
             }
         } while (resourceIds.size() == RECONCILIATION_BATCH_SIZE);
 
-        log.info("Finished updating assignedResources for {} resources", updatedResources);
+        log.info("Finished updating assignedResources: updated={}, failed={}", updatedResources, failedResources);
         return updatedResources;
     }
 }

@@ -8,7 +8,7 @@ import no.fintlabs.assignment.user.entra.UserEntraMembership;
 import no.fintlabs.assignment.user.entra.UserEntraMembershipRepository;
 import no.fintlabs.entra.membership.EntraMembershipSyncStatus;
 import no.fintlabs.entra.membership.MembershipStatus;
-import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import no.fintlabs.membership.Membership;
 import no.fintlabs.user.User;
 import org.springframework.scheduling.annotation.Async;
@@ -28,7 +28,7 @@ public class FlattenedAssignmentService {
     private final FlattenedAssignmentMembershipService flattenedAssignmentMembershipService;
     private final FlattenedAssignmentMapper flattenedAssignmentMapper;
     private final UserEntraMembershipRepository userEntraMembershipRepository;
-    private final LicenseEnforcementService licenseEnforcementService;
+    private final ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     private final UserEntraMembershipPublisher assigmentEntityProducerService;
 
@@ -124,7 +124,7 @@ public class FlattenedAssignmentService {
             return;
         }
 
-        existingFlattenedAssignments.stream()
+        List<UserEntraMembership> migratedMemberships = existingFlattenedAssignments.stream()
                 .map(FlattenedAssignment::getUserEntraMembership)
                 .filter(Objects::nonNull)
                 .distinct()
@@ -132,7 +132,11 @@ public class FlattenedAssignmentService {
                         migrateUserEntraMembership(userEntraMembership, membership.getIdentityProviderUserObjectId()))
                 .flatMap(Optional::stream)
                 .distinct()
-                .forEach(userEntraMembership -> assigmentEntityProducerService.publish(userEntraMembership, false));
+                .toList();
+        migratedMemberships.forEach(userEntraMembership -> assigmentEntityProducerService.publish(userEntraMembership, false));
+        if (!migratedMemberships.isEmpty()) {
+            resourceCountRefreshScheduler.markDirty(assignment.getResourceRef());
+        }
     }
 
     private void saveAndPublishNewFlattenedAssignment(FlattenedAssignment newFlattenedAssignment, boolean publishPendingMemberships) {
@@ -284,8 +288,7 @@ public class FlattenedAssignmentService {
     }
 
     private void recalculateAssignedResources(Long resourceRef) {
-        log.info("Recalculating assigned resources for resource {}", resourceRef);
-        licenseEnforcementService.recalculateAssignedResourcesForResource(resourceRef);
+        resourceCountRefreshScheduler.markDirty(resourceRef);
     }
 
     private boolean hasOtherActiveFlattenedAssignmentsForMembership(

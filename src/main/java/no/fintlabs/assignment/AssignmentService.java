@@ -273,8 +273,6 @@ public class AssignmentService {
         assignment.setAssignmentRemovedDate(new Date());
         assignmentRepository.saveAndFlush(assignment);
         flattenedAssignmentService.terminateForRemovedAssignment(assignment, terminationReason);
-        log.info("Updated license count after deactivating assignment {} : {}",
-                assignment.getId(), licenseEnforcementService.recalculateAssignedResources(assignment) ? "Success" : "Failure");
     }
 
     @Transactional
