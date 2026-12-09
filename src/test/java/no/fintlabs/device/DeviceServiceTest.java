@@ -184,4 +184,32 @@ class DeviceServiceTest {
         verifyNoInteractions(flattenedDeviceAssignmentService);
     }
 
+    @Test
+    void saveOrUpdate_doesNotUpdateAssignmentsWhenDataObjectIdIsLost() {
+        Device existing = Device.builder().id(1L).dataObjectId(UUID.randomUUID()).build();
+        Device incoming = Device.builder().id(1L).build();
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(deviceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        deviceService.saveOrUpdate(incoming);
+
+        verify(deviceRepository).save(argThat(device -> device.getDataObjectId() == null));
+        verifyNoInteractions(flattenedDeviceAssignmentService);
+    }
+
+    @Test
+    void saveOrUpdate_doesNotUpdateAssignmentsWhenDataObjectIdFirstAppears() {
+        Device existing = Device.builder().id(1L).build();
+        Device incoming = Device.builder().id(1L).dataObjectId(UUID.randomUUID()).build();
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(deviceRepository.save(any())).thenAnswer(invocation -> {
+            existing.setDataObjectId(((Device) invocation.getArgument(0)).getDataObjectId());
+            return existing;
+        });
+
+        deviceService.saveOrUpdate(incoming);
+
+        verifyNoInteractions(flattenedDeviceAssignmentService);
+    }
+
 }
