@@ -1,6 +1,7 @@
 package no.fintlabs.device.groupmembership;
 
 import no.fintlabs.device.DeviceRepository;
+import no.fintlabs.device.Device;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
 import no.fintlabs.device.group.DeviceGroupRepository;
 import no.fintlabs.enforcement.LicenseEnforcementService;
@@ -12,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Date;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
@@ -42,7 +44,7 @@ class DeviceGroupMembershipServiceTest {
     void saveOrUpdate_shouldCreateNewMembership_whenItDoesNotExist() {
         DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).dataObjectId(UUID.randomUUID()).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
                 .thenReturn(Optional.empty());
@@ -70,7 +72,7 @@ class DeviceGroupMembershipServiceTest {
     void saveOrUpdate_shouldNotAddAssignments_whenNewMembershipIsInactive() {
         DeviceGroupMembership incoming = membership(1L, 100L, "INACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
                 .thenReturn(Optional.empty());
@@ -94,7 +96,7 @@ class DeviceGroupMembershipServiceTest {
         DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
         DeviceGroupMembership existing = membership(1L, 100L, "ACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).dataObjectId(UUID.randomUUID()).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
 
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
@@ -120,7 +122,7 @@ class DeviceGroupMembershipServiceTest {
         DeviceGroupMembership incoming = membership(1L, 100L, "INACTIVE");
         DeviceGroupMembership existing = membership(1L, 100L, "ACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
 
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
@@ -142,7 +144,7 @@ class DeviceGroupMembershipServiceTest {
         DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
         DeviceGroupMembership existing = membership(1L, 100L, "INACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).dataObjectId(UUID.randomUUID()).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
 
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
@@ -165,7 +167,7 @@ class DeviceGroupMembershipServiceTest {
         DeviceGroupMembership incoming = membership(1L, 100L, "INACTIVE");
         DeviceGroupMembership existing = membership(1L, 100L, "INACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(true);
 
         when(deviceGroupMembershipRepository.findById(new DeviceGroupMembershipId(1L, 100L)))
@@ -187,7 +189,7 @@ class DeviceGroupMembershipServiceTest {
     void saveOrUpdate_shouldThrow_whenDeviceDoesNotExist() {
         DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(false);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class,
                 () -> deviceGroupMembershipService.saveOrUpdate(incoming));
@@ -202,7 +204,7 @@ class DeviceGroupMembershipServiceTest {
     void saveOrUpdate_shouldThrow_whenGroupDoesNotExist() {
         DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
 
-        when(deviceRepository.existsById(1L)).thenReturn(true);
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).build()));
         when(deviceGroupRepository.existsById(100L)).thenReturn(false);
 
         assertThrows(IllegalArgumentException.class,
@@ -211,5 +213,16 @@ class DeviceGroupMembershipServiceTest {
         verifyNoInteractions(deviceGroupMembershipRepository);
         verifyNoInteractions(flattenedDeviceAssignmentService);
         verifyNoInteractions(licenseEnforcementService);
+    }
+
+    @Test
+    void saveOrUpdate_rejectsActiveMembershipWhenDeviceHasNoDataObjectId() {
+        DeviceGroupMembership incoming = membership(1L, 100L, "ACTIVE");
+        when(deviceRepository.findById(1L)).thenReturn(Optional.of(Device.builder().id(1L).build()));
+        when(deviceGroupRepository.existsById(100L)).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> deviceGroupMembershipService.saveOrUpdate(incoming));
+
+        verifyNoInteractions(deviceGroupMembershipRepository, flattenedDeviceAssignmentService);
     }
 }

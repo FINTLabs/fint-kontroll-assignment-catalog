@@ -72,12 +72,12 @@ public class DeviceService {
             log.info("Device {} already exists and has no changes", existing.getId());
             return;
         }
-        boolean dataObjectIdChanged = !Objects.equals(incomingDevice.getDataObjectId(), existing.getDataObjectId());
+        var previousDataObjectId = existing.getDataObjectId();
+        boolean dataObjectIdChanged = !Objects.equals(incomingDevice.getDataObjectId(), previousDataObjectId);
         Device saved = deviceRepository.save(mapExistingFromIncoming(existing, incomingDevice));
         log.info("Updated device {} with sourceId {}", existing.getId(), existing.getSourceId());
 
-        if(dataObjectIdChanged)
-        {
+        if (dataObjectIdChanged && previousDataObjectId != null && saved.getDataObjectId() != null) {
             flattenedDeviceAssignmentService.updateDeviceEntraId(saved);
         }
     }

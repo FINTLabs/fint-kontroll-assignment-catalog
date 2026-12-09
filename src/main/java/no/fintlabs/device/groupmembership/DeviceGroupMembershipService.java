@@ -2,6 +2,7 @@ package no.fintlabs.device.groupmembership;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import no.fintlabs.device.Device;
 import no.fintlabs.device.DeviceRepository;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
 import no.fintlabs.device.group.DeviceGroupRepository;
@@ -42,11 +43,14 @@ class DeviceGroupMembershipService {
     }
 
     private void validateIncomingMembership(DeviceGroupMembership incoming) {
-        if (!deviceRepository.existsById(incoming.getDeviceId())) {
-            throw new IllegalArgumentException("Device not found: " + incoming.getDeviceId());
-        }
+        Device device = deviceRepository.findById(incoming.getDeviceId())
+                .orElseThrow(() -> new IllegalArgumentException("Device not found: " + incoming.getDeviceId()));
         if (!deviceGroupRepository.existsById(incoming.getDeviceGroupId())) {
             throw new IllegalArgumentException("Device group not found: " + incoming.getDeviceGroupId());
+        }
+        if (incoming.isActive() && device.getDataObjectId() == null) {
+            log.error("Active device group membership rejected: device {} has no data object id", incoming.getDeviceId());
+            throw new IllegalArgumentException("Active device group membership requires a data object id: " + incoming.getDeviceId());
         }
     }
 
