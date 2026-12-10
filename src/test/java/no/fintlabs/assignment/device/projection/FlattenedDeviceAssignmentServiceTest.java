@@ -70,6 +70,29 @@ class FlattenedDeviceAssignmentServiceTest {
     }
 
     @Test
+    void bulkCreationSavesProjectionWithoutSchedulingUsageRefresh() {
+        Assignment assignment = new Assignment();
+        assignment.setId(1L);
+        assignment.setResourceRef(42L);
+        assignment.setDeviceGroupRef(100L);
+        assignment.setEntraGroupId(UUID.randomUUID());
+        Device device = new Device();
+        device.setId(10L);
+        device.setDataObjectId(UUID.randomUUID());
+        DeviceGroupMembership membership = DeviceGroupMembership.builder().deviceId(10L).device(device).build();
+        when(deviceGroupMembershipRepository.findAllActiveByDeviceGroupRef(100L)).thenReturn(List.of(membership));
+        when(deviceRepository.findById(10L)).thenReturn(Optional.of(device));
+        when(deviceEntraMembershipRepository.findByDeviceEntraIdAndResourceEntraId(any(), any()))
+                .thenReturn(Optional.empty());
+        when(flattenedDeviceAssignmentRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        flattenedDeviceAssignmentService.createAndPublishFlattenedAssignmentsSync(assignment, false);
+
+        verify(flattenedDeviceAssignmentRepository).saveAll(any());
+        verifyNoInteractions(resourceCountRefreshScheduler);
+    }
+
+    @Test
     void createFlattenedAssignments_shouldCreateAssignments_whenActiveMembershipsExist() {
         Assignment assignment = new Assignment();
         assignment.setId(1L);
@@ -103,28 +126,6 @@ class FlattenedDeviceAssignmentServiceTest {
         assertEquals(EntraMembershipSyncStatus.NOT_SENT, fda.getDeviceEntraMembership().getEntraStatus());
     }
 
-    @Test
-    void bulkCreationSavesProjectionWithoutRecalculatingUsage() {
-        Assignment assignment = new Assignment();
-        assignment.setId(1L);
-        assignment.setResourceRef(42L);
-        assignment.setDeviceGroupRef(100L);
-        assignment.setEntraGroupId(UUID.randomUUID());
-        Device device = new Device();
-        device.setId(10L);
-        device.setDataObjectId(UUID.randomUUID());
-        DeviceGroupMembership membership = DeviceGroupMembership.builder().deviceId(10L).device(device).build();
-        when(deviceGroupMembershipRepository.findAllActiveByDeviceGroupRef(100L)).thenReturn(List.of(membership));
-        when(deviceRepository.findById(10L)).thenReturn(Optional.of(device));
-        when(deviceEntraMembershipRepository.findByDeviceEntraIdAndResourceEntraId(any(), any()))
-                .thenReturn(Optional.empty());
-        when(flattenedDeviceAssignmentRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
-
-        flattenedDeviceAssignmentService.createAndPublishFlattenedAssignmentsSync(assignment, false);
-
-        verify(flattenedDeviceAssignmentRepository).saveAll(any());
-        verifyNoInteractions(licenseEnforcementService);
-    }
 
     @Test
     void createFlattenedAssignments_shouldResetAzureInfo_whenItExistsButIsInactive() {

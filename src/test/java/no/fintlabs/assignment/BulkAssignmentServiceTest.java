@@ -139,6 +139,47 @@ class BulkAssignmentServiceTest {
     }
 
     @Test
+    void rejectsMissingUserBeforeWrites() {
+        Resource resource = resource(10L, "FREEALL");
+        stubResources(List.of(10L), resource);
+        when(userRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(user(1L)));
+
+        assertThrows(ResourceNotFoundException.class, () -> bulkAssignmentService.createAssignments(
+                new BulkAssignmentRequest("org", List.of(10L), USER, List.of(1L, 2L))));
+
+        verifyNoInteractions(assignmentRepository, flattenedAssignmentService, locationService);
+        verify(licenseEnforcementService, never()).recalculateAssignedResourcesForResource(anyLong());
+    }
+
+    @Test
+    void rejectsInactiveUserBeforeWrites() {
+        Resource resource = resource(10L, "FREEALL");
+        stubResources(List.of(10L), resource);
+        User inactive = user(1L);
+        inactive.setStatus("INACTIVE");
+        when(userRepository.findAllById(List.of(1L))).thenReturn(List.of(inactive));
+
+        assertThrows(AssignmentException.class, () -> bulkAssignmentService.createAssignments(
+                new BulkAssignmentRequest("org", List.of(10L), USER, List.of(1L))));
+
+        verifyNoInteractions(assignmentRepository, flattenedAssignmentService, locationService);
+        verify(licenseEnforcementService, never()).recalculateAssignedResourcesForResource(anyLong());
+    }
+
+    @Test
+    void rejectsMissingDeviceGroupBeforeWrites() {
+        Resource resource = resource(10L, "FREEALL");
+        stubResources(List.of(10L), resource);
+        when(deviceGroupRepository.findAllById(List.of(3L))).thenReturn(List.of());
+
+        assertThrows(ResourceNotFoundException.class, () -> bulkAssignmentService.createAssignments(
+                new BulkAssignmentRequest("org", List.of(10L), DEVICE_GROUP, List.of(3L))));
+
+        verifyNoInteractions(assignmentRepository, flattenedDeviceAssignmentService, locationService);
+        verify(licenseEnforcementService, never()).recalculateAssignedResourcesForResource(anyLong());
+    }
+
+    @Test
     void stopsAfterPairConflictWithoutRecalculation() {
         Resource resource = resource(10L, "FREEALL");
         stubResources(List.of(10L), resource);

@@ -10,6 +10,7 @@ import no.fintlabs.assignment.user.projection.FlattenedAssignmentMembershipServi
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentRepository;
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentService;
 import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
 import no.fintlabs.entra.membership.event.UserResourceGroupMembershipCommand;
 import no.fintlabs.exception.ConflictException;
 import no.fintlabs.opa.OpaService;
@@ -60,6 +61,7 @@ class BulkAssignmentServiceTransactionTest {
     @MockBean FlattenedAssignmentMembershipService flattenedAssignmentMembershipService;
     @MockBean FlattenedAssignmentMapper flattenedAssignmentMapper;
     @MockBean LicenseEnforcementService licenseEnforcementService;
+    @MockBean ResourceCountRefreshScheduler resourceCountRefreshScheduler;
     @MockBean ApplicationResourceLocationService locationService;
     @MockBean OpaService opaService;
     @MockBean EventTopicService eventTopicService;

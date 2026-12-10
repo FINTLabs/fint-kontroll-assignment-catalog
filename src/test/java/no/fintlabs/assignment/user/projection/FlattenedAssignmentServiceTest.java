@@ -106,18 +106,16 @@ public class FlattenedAssignmentServiceTest {
     }
 
     @Test
-    void bulkCreationSavesProjectionWithoutRecalculatingUsage() {
+    void bulkCreationSavesProjectionWithoutSchedulingUsageRefresh() {
         Assignment assignment = assignment(1L);
         assignment.setResourceRef(42L);
-        when(flattenedAssignmentRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         flattenedAssignmentService.createForNewAssignment(assignment, false);
 
         verify(flattenedAssignmentRepository).saveAll(any());
         verify(flattenedAssignmentRepository).flush();
-        verifyNoInteractions(licenseEnforcementService);
+        verifyNoInteractions(resourceCountRefreshScheduler);
     }
-
     @Test
     public void shouldCreateGroupAssignment_manual() {
         Assignment assignment = new Assignment();

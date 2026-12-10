@@ -195,6 +195,27 @@ public class AssignmentControllerTest {
     }
 
     @Test
+    void createBulkAssignmentsRejectsEmptyAndInvalidIds() throws Exception {
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[],
+                                 "assigneeType":"USER","assigneeRefs":[2]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[6],
+                                 "assigneeType":"USER","assigneeRefs":[0]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(bulkAssignmentServiceMock, never()).createAssignments(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     public void shouldRepublishAllAssignments() throws Exception {
         when(authManagerMock.hasAdminAdminAccess(isA(Jwt.class))).thenReturn(true);
 
