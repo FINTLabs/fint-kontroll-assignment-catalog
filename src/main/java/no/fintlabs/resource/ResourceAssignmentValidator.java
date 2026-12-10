@@ -16,7 +16,21 @@ public class ResourceAssignmentValidator {
     public Resource getActiveResourceOrThrow(Long resourceRef) {
         Resource resource = resourceRepository.findById(resourceRef)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found: " + resourceRef));
+        validateResource(resource);
+        return resource;
+    }
 
+    public Resource getLockedActiveResourceOrThrow(Long resourceRef) {
+        Resource resource = resourceRepository.lockByResourceId(resourceRef);
+        if (resource == null) {
+            throw new ResourceNotFoundException("Resource not found: " + resourceRef);
+        }
+        validateResource(resource);
+        return resource;
+    }
+
+    public void validateResource(Resource resource) {
+        Long resourceRef = resource.getId();
         if (!ACTIVE_STATUS.equalsIgnoreCase(resource.getStatus())) {
             throw new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "Resource " + resourceRef + " is not active");
         }
@@ -27,7 +41,5 @@ public class ResourceAssignmentValidator {
                     "Resource " + resourceRef + " does not have entra group id set"
             );
         }
-
-        return resource;
     }
 }

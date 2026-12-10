@@ -106,6 +106,13 @@ class LicenseEnforcementServiceTest {
     }
 
     @Test
+    void hardstopPolicyCanBeDisabledForBulkAssignments() {
+        assertThat(licenseEnforcementService.isHardStopEnforced(resource)).isTrue();
+        ReflectionTestUtils.setField(licenseEnforcementService, "hardstopEnabled", false);
+        assertThat(licenseEnforcementService.isHardStopEnforced(resource)).isFalse();
+    }
+
+    @Test
     void roleRecalculationMarksResourcesInAscendingOrder() {
         given(assignmentRepository.findAssignmentsByRoleRefAndAssignmentRemovedDateIsNull(7L))
                 .willReturn(assignmentsInReverseOrder());

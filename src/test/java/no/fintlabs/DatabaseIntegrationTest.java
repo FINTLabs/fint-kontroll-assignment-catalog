@@ -1,10 +1,14 @@
 package no.fintlabs;
 
+import no.fintlabs.enforcement.ResourceCountRefreshScheduler;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 public abstract class DatabaseIntegrationTest {
+    @MockBean
+    protected ResourceCountRefreshScheduler resourceCountRefreshScheduler;
     @Container
     public static PostgreSQLContainer<?> postgreSQLContainer = new PostgreSQLContainer<>("postgres:15-alpine")
             .withDatabaseName("test")

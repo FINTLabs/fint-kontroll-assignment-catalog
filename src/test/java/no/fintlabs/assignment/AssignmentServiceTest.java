@@ -19,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InOrder;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -31,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -91,7 +94,8 @@ class AssignmentServiceTest {
                 flattenedDeviceAssignmentService,
                 applicationResourceLocationService,
                 opaService,
-                licenseEnforcementService
+                licenseEnforcementService,
+                new AssignmentCreationService(assignmentRepository, flattenedAssignmentService, flattenedDeviceAssignmentService)
         );
 
         userAssignmentWithAssigner = Assignment.builder()
@@ -252,7 +256,7 @@ class AssignmentServiceTest {
                 .build();
 
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
         given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
 
@@ -263,6 +267,9 @@ class AssignmentServiceTest {
 
         assertThat(returnedAssignment).isEqualTo(assignment);
         verify(licenseEnforcementService,times(1)).validateAssignmentCapacity(isA(Assignment.class));
+        InOrder creationOrder = inOrder(resourceAssignmentValidator, assignmentRepository);
+        creationOrder.verify(resourceAssignmentValidator).getLockedActiveResourceOrThrow(1L);
+        creationOrder.verify(assignmentRepository).findAssignmentByUserRefAndResourceRefAndAssignmentRemovedDateIsNull(1L, 1L);
         verify(assignmentRepository, times(1)).saveAndFlush(any());
         verify(flattenedAssignmentService).createForNewAssignment(assignment);
     }
@@ -277,7 +284,7 @@ class AssignmentServiceTest {
                 .build();
 
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
         given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
         given(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(1L, "orgid1")).willReturn(Optional.empty());
@@ -297,22 +304,22 @@ class AssignmentServiceTest {
 
     @Test
     void shouldCreateNewAssignment_InvalidRoleReference_ThrowsResourceNotFoundException() {
-        given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).build());
         given(roleRepository.findById(999L)).willReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> assignmentService.createNewAssignment(1L, "orgid", 1L, 999L));
+        assertThrows(ResourceNotFoundException.class, () -> assignmentService.createNewAssignment(1L, "orgid", null, 999L));
     }
 
     @Test
     void shouldCreateNewAssignment_InvalidResourceReference_ThrowsResourceNotFoundException() {
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(999L)).willThrow(new ResourceNotFoundException("Resource not found for ref: 999"));
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(999L)).willThrow(new ResourceNotFoundException("Resource not found for ref: 999"));
 
         assertThrows(ResourceNotFoundException.class, () -> assignmentService.createNewAssignment(999L, "orgid", 1L, 1L));
     }
 
     @Test
     void shouldCreateNewAssignment_InactiveResource_ThrowsAssignmentException() {
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willThrow(new AssignmentException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Resource 1 is not active"));
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willThrow(new AssignmentException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Resource 1 is not active"));
 
         assertThrows(AssignmentException.class, () -> assignmentService.createNewAssignment(1L, "orgid", 1L, null));
 
@@ -324,7 +331,7 @@ class AssignmentServiceTest {
         User user = userWithEntraId();
         user.setStatus("INACTIVE");
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L))
                 .willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
 
         assertThrows(AssignmentException.class, () -> assignmentService.createNewAssignment(1L, "orgid", 1L, null));
@@ -337,7 +344,7 @@ class AssignmentServiceTest {
         Role role = new Role();
         role.setRoleStatus("INACTIVE");
         given(roleRepository.findById(1L)).willReturn(Optional.of(role));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L))
                 .willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
 
         assertThrows(AssignmentException.class, () -> assignmentService.createNewAssignment(1L, "orgid", null, 1L));
@@ -491,7 +498,7 @@ class AssignmentServiceTest {
                 .build();
 
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
         given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
 
@@ -513,13 +520,16 @@ class AssignmentServiceTest {
         Role activeRole = new Role();
         activeRole.setRoleStatus("ACTIVE");
         given(roleRepository.findById(1L)).willReturn(Optional.of(activeRole));
-        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
+        given(resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
         given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
 
         Assignment returnedAssignment = assignmentService.createNewAssignment(1L, "orgid", null, 1L);
 
         assertThat(returnedAssignment).isEqualTo(assignment);
+        InOrder creationOrder = inOrder(resourceAssignmentValidator, assignmentRepository);
+        creationOrder.verify(resourceAssignmentValidator).getLockedActiveResourceOrThrow(1L);
+        creationOrder.verify(assignmentRepository).findAssignmentByRoleRefAndResourceRefAndAssignmentRemovedDateIsNull(1L, 1L);
         verify(assignmentRepository, times(1)).saveAndFlush(any());
         verify(flattenedAssignmentService).createForNewAssignment(assignment);
     }

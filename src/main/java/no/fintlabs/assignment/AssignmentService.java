@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import no.fintlabs.applicationresourcelocation.ApplicationResourceLocationService;
 import no.fintlabs.applicationresourcelocation.NearestResourceLocationDto;
-import no.fintlabs.assignment.exception.AssignmentException;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentService;
 import no.fintlabs.enforcement.LicenseEnforcementService;
@@ -19,10 +18,8 @@ import no.fintlabs.role.RoleRepository;
 import no.fintlabs.user.User;
 import no.fintlabs.user.UserRepository;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -40,30 +37,35 @@ public class AssignmentService {
     private final ApplicationResourceLocationService applicationResourceLocationService;
     private final OpaService opaService;
     private final LicenseEnforcementService licenseEnforcementService;
+    private final AssignmentCreationService assignmentCreationService;
 
     @Transactional
     public Assignment createNewAssignment(Long resourceRef, String organizationUnitId, Long userRef, Long roleRef) {
         log.info("Trying to create new assignment for resource {} and {}", resourceRef, userRef != null ? "user " + userRef : "role " + roleRef);
 
-        Assignment assignment = Assignment.builder()
-                .assignerUserName(opaService.getUserNameAuthenticatedUser())
-                .resourceRef(resourceRef)
-                .organizationUnitId(organizationUnitId)
-                .userRef(userRef)
-                .roleRef(roleRef)
-                .build();
-
-        Resource resource = resourceAssignmentValidator.getActiveResourceOrThrow(resourceRef);
+        String assignerUsername = opaService.getUserNameAuthenticatedUser();
+        Resource resource = resourceAssignmentValidator.getLockedActiveResourceOrThrow(resourceRef);
+        Assignment assignment = null;
 
         if (userRef != null) {
-            handleDirectUserAssignment(assignment, userRef, resourceRef);
+            assignmentCreationService.assertNoExistingUserAssignment(resourceRef, userRef);
+            User user = userRepository.findById(userRef)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userRef));
+            assignmentCreationService.validateUser(user);
+            Optional<NearestResourceLocationDto> location = applicationResourceLocationService
+                    .getNearestApplicationResourceLocationForOrgUnit(resourceRef, organizationUnitId);
+            assignment = assignmentCreationService.prepareUser(resourceRef, resource, organizationUnitId, user, location, assignerUsername);
         }
 
         if (roleRef != null) {
-            handleGroupAssignment(assignment, roleRef, resourceRef);
+            assignmentCreationService.assertNoExistingRoleAssignment(resourceRef, roleRef);
+            Role role = roleRepository.findById(roleRef)
+                    .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + roleRef));
+            assignmentCreationService.validateRole(role);
+            Optional<NearestResourceLocationDto> location = applicationResourceLocationService
+                    .getNearestApplicationResourceLocationForOrgUnit(resourceRef, organizationUnitId);
+            assignment = assignmentCreationService.prepareRole(resourceRef, resource, organizationUnitId, role, location, assignerUsername);
         }
-
-        enrichByResource(assignment, resource);
 
         boolean availableCapacity = licenseEnforcementService.validateAssignmentCapacity(assignment);
         log.info("Validated license capacity for resource {} : {}",
@@ -73,11 +75,7 @@ public class AssignmentService {
         }
 
         log.info("Saving assignment {}", assignment);
-        Assignment newAssignment = assignmentRepository.saveAndFlush(assignment);
-        log.info("Saved assignment {}", newAssignment);
-
-        flattenedAssignmentService.createForNewAssignment(newAssignment);
-        return newAssignment;
+        return assignmentCreationService.saveAndProject(assignment);
     }
 
     public List<SimpleAssignment> getSimpleAssignments() {
@@ -158,70 +156,6 @@ public class AssignmentService {
     private Optional<String> getDisplayNameFromUsername(String username) {
         Optional<User> user = userRepository.getUserByUserName(username);
         return user.map(User::getDisplayname);
-    }
-
-    private void handleDirectUserAssignment(Assignment assignment, Long userRef, Long resourceRef) {
-        if (existingDirectUserAssignmentNotTerminated(assignment)) {
-            log.warn("Active assignment already exists for user {} and resource {}", userRef, resourceRef);
-            throw new ConflictException("Active assignment already exists for user " + userRef + " and resource " + resourceRef);
-        }
-
-        userRepository.findById(userRef).ifPresentOrElse(user -> {
-            if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
-                throw new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "User " + userRef + " is not active");
-            }
-            if (user.getIdentityProviderUserObjectId() == null) {
-                throw new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "User " + userRef + " does not have entra user id set");
-            }
-            assignment.setEntraUserId(user.getIdentityProviderUserObjectId());
-            assignment.setUserFirstName(user.getFirstName());
-            assignment.setUserLastName(user.getLastName());
-            assignment.setUserUserType(user.getUserType());
-        }, () -> {
-            throw new ResourceNotFoundException("User not found: " + userRef);
-        });
-    }
-
-    private void handleGroupAssignment(Assignment assignment, Long roleRef, Long resourceRef) {
-        if (existingRoleAssignment(assignment)) {
-            log.warn("Active assignment already exists for role {} and resource {}", roleRef, resourceRef);
-            throw new ConflictException("Active assignment already exists for role " + roleRef + " and resource " + resourceRef);
-        }
-
-        roleRepository.findById(roleRef).ifPresentOrElse(role -> {
-            if (!"ACTIVE".equalsIgnoreCase(role.getRoleStatus())) {
-                throw new AssignmentException(HttpStatus.UNPROCESSABLE_ENTITY, "Role " + roleRef + " is not active");
-            }
-            assignment.setRoleName(role.getRoleName());
-            assignment.setRoleType(role.getRoleType());
-        }, () -> {
-            throw new ResourceNotFoundException("Role not found: " + roleRef);
-        });
-    }
-
-    private void enrichByResource(Assignment assignment, Resource resource) {
-        assignment.setResourceName(resource.getResourceName());
-        assignment.setAssignmentId(resource.getId() + "_" + assignment.assignmentIdSuffix() + "_" + LocalDateTime.now());
-        assignment.setEntraGroupId(resource.getIdentityProviderGroupObjectId());
-
-        Optional<NearestResourceLocationDto> nearestApplicationResourceLocationDto = applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(
-                resource.getId(), assignment.getOrganizationUnitId());
-
-        nearestApplicationResourceLocationDto.ifPresent(nearestApplicationResourceLocation -> {
-            assignment.setApplicationResourceLocationOrgUnitId(nearestApplicationResourceLocation.orgUnitId());
-            assignment.setApplicationResourceLocationOrgUnitName(nearestApplicationResourceLocation.orgUnitName());
-        });
-    }
-
-    private boolean existingDirectUserAssignmentNotTerminated(Assignment assignment) {
-        return assignmentRepository.findAssignmentByUserRefAndResourceRefAndAssignmentRemovedDateIsNull(
-                assignment.getUserRef(),
-                assignment.getResourceRef()
-        ).isPresent();
-    }
-
-    private boolean existingRoleAssignment(Assignment assignment) {
-        return assignmentRepository.findAssignmentByRoleRefAndResourceRefAndAssignmentRemovedDateIsNull(assignment.getRoleRef(), assignment.getResourceRef()).isPresent();
     }
 
     public List<Assignment> getAssignmentsByRole(Long roleId) {

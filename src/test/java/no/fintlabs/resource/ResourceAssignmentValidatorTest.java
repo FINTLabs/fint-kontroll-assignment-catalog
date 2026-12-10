@@ -38,6 +38,40 @@ class ResourceAssignmentValidatorTest {
     }
 
     @Test
+    void returnsLockedActiveResourceWithEntraGroupId() {
+        Resource resource = Resource.builder()
+                .id(1L)
+                .status("ACTIVE")
+                .identityProviderGroupObjectId(UUID.randomUUID())
+                .build();
+        when(resourceRepository.lockByResourceId(1L)).thenReturn(resource);
+
+        assertEquals(resource, resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L));
+    }
+
+    @Test
+    void throwsWhenLockedResourceIsMissing() {
+        assertThrows(ResourceNotFoundException.class,
+                () -> resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L));
+    }
+
+    @Test
+    void throwsWhenLockedResourceIsInactive() {
+        Resource resource = Resource.builder()
+                .id(1L)
+                .status("INACTIVE")
+                .identityProviderGroupObjectId(UUID.randomUUID())
+                .build();
+        when(resourceRepository.lockByResourceId(1L)).thenReturn(resource);
+
+        AssignmentException exception = assertThrows(AssignmentException.class,
+                () -> resourceAssignmentValidator.getLockedActiveResourceOrThrow(1L));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatus());
+        assertEquals("Resource 1 is not active", exception.getMessage());
+    }
+
+    @Test
     void throwsWhenResourceIsMissing() {
         when(resourceRepository.findById(1L)).thenReturn(Optional.empty());
 

@@ -74,6 +74,7 @@ public class Resource extends AuditEntity {
                 .resourceId(resourceId)
                 .resourceName(resourceName)
                 .resourceType(resourceType)
+                .licenseEnforcement(licenseEnforcement)
                 .build();
     }
 

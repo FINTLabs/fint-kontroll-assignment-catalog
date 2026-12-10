@@ -68,6 +68,9 @@ public class AssignmentControllerTest {
     private AssignmentService assignmentServiceMock;
 
     @MockBean
+    private BulkAssignmentService bulkAssignmentServiceMock;
+
+    @MockBean
     private ResourceService resourceServiceMock;
 
     @MockBean
@@ -131,6 +134,85 @@ public class AssignmentControllerTest {
         createSecurityContext(jwt);
         this.mockMvc = MockMvcBuilders.webAppContextSetup(this.context).build();
 
+    }
+
+    @Test
+    void createBulkAssignmentsReturnsCreatedPairs() throws Exception {
+        BulkAssignmentRequest request = new BulkAssignmentRequest("198", List.of(6L),
+                BulkAssignmentRequest.AssigneeType.USER, List.of(2L, 3L));
+        when(bulkAssignmentServiceMock.createAssignments(request)).thenReturn(List.of(
+                SimpleAssignment.builder().id(11L).resourceRef(6L).userRef(2L).build(),
+                SimpleAssignment.builder().id(12L).resourceRef(6L).userRef(3L).build()));
+
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new ObjectMapper().writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].id").value(11))
+                .andExpect(jsonPath("$[0].userRef").value(2))
+                .andExpect(jsonPath("$[1].id").value(12));
+
+        verify(bulkAssignmentServiceMock).createAssignments(request);
+    }
+
+    @Test
+    void createBulkAssignmentsRejectsManyToManySelection() throws Exception {
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[6,7],
+                                 "assigneeType":"USER","assigneeRefs":[2,3]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(bulkAssignmentServiceMock, never()).createAssignments(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createBulkAssignmentsRejectsDuplicateSelection() throws Exception {
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[6],
+                                 "assigneeType":"ROLE","assigneeRefs":[2,2]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(bulkAssignmentServiceMock, never()).createAssignments(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createBulkAssignmentsRejectsUnknownAssigneeType() throws Exception {
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[6],
+                                 "assigneeType":"GROUP","assigneeRefs":[2,3]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(bulkAssignmentServiceMock, never()).createAssignments(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createBulkAssignmentsRejectsEmptyAndInvalidIds() throws Exception {
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[],
+                                 "assigneeType":"USER","assigneeRefs":[2]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/assignments/bulk")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationUnitId":"198","resourceRefs":[6],
+                                 "assigneeType":"USER","assigneeRefs":[0]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(bulkAssignmentServiceMock, never()).createAssignments(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -453,7 +535,8 @@ public class AssignmentControllerTest {
         mockMvc.perform(post("/api/assignments")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(new ObjectMapper().writeValueAsString(newAssignmentRequest)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Exactly one of userRef, roleRef or deviceGroupRef must be set"));
     }
 
     @Test

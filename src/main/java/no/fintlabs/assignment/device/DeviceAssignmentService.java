@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import no.fintlabs.applicationresourcelocation.ApplicationResourceLocationService;
 import no.fintlabs.applicationresourcelocation.NearestResourceLocationDto;
 import no.fintlabs.assignment.Assignment;
+import no.fintlabs.assignment.AssignmentCreationService;
 import no.fintlabs.assignment.AssignmentRepository;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
 import no.fintlabs.device.group.DeviceGroup;
@@ -25,7 +26,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -47,39 +47,22 @@ public class DeviceAssignmentService {
     private final ApplicationResourceLocationService applicationResourceLocationService;
     private final OpaService opaService;
     private final LicenseEnforcementService licenseEnforcementService;
+    private final AssignmentCreationService assignmentCreationService;
 
     @Transactional
     public Assignment createNewAssignment(Long resourceRef, String organizationUnitId, Long deviceGroupRef) {
         log.info("Trying to create new assignment for resource {} and device group {}", resourceRef, deviceGroupRef);
 
         DeviceGroup deviceGroup = getDeviceGroupOrThrow(deviceGroupRef);
-        Resource resource = resourceAssignmentValidator.getActiveResourceOrThrow(resourceRef);
+        Resource resource = resourceAssignmentValidator.getLockedActiveResourceOrThrow(resourceRef);
 
         // Ensure no duplicate assignment
-        assertNoExistingActiveAssignment(resourceRef, deviceGroupRef);
+        assignmentCreationService.assertNoExistingDeviceGroupAssignment(resourceRef, deviceGroupRef);
 
-        Assignment assignment = Assignment.builder()
-                .assignerUserName(opaService.getUserNameAuthenticatedUser())
-                .resourceRef(resourceRef)
-                .organizationUnitId(organizationUnitId)
-                .resourceName(resource.getResourceName())
-                .assignmentId(String.format(
-                        "%s_deviceGroup_%s_%s",
-                        resourceRef,
-                        deviceGroup.getId(),
-                        LocalDateTime.now()
-                ))
-                .entraGroupId(resource.getIdentityProviderGroupObjectId())
-                .deviceGroupRef(deviceGroup.getId())
-                .build();
-
-        Optional<NearestResourceLocationDto> nearestApplicationResourceLocationDto = applicationResourceLocationService
-                .getNearestApplicationResourceLocationForOrgUnit(resourceRef, assignment.getOrganizationUnitId());
-
-        nearestApplicationResourceLocationDto.ifPresent(nearestApplicationResourceLocation -> {
-            assignment.setApplicationResourceLocationOrgUnitId(nearestApplicationResourceLocation.orgUnitId());
-            assignment.setApplicationResourceLocationOrgUnitName(nearestApplicationResourceLocation.orgUnitName());
-        });
+        Optional<NearestResourceLocationDto> nearestLocation = applicationResourceLocationService
+                .getNearestApplicationResourceLocationForOrgUnit(resourceRef, organizationUnitId);
+        Assignment assignment = assignmentCreationService.prepareDeviceGroup(resourceRef, resource, organizationUnitId, deviceGroup,
+                nearestLocation, opaService.getUserNameAuthenticatedUser());
         boolean availableCapacity = licenseEnforcementService.validateAssignmentCapacity(assignment);
         log.info("Validated license capacity for resource {} : {}",
                 assignment.getResourceRef(), availableCapacity ? "Success" : "Failure");
@@ -87,25 +70,12 @@ public class DeviceAssignmentService {
             throw new ConflictException("Can't assign more licenses for resource " + assignment.getResourceRef());
         }
         log.info("Saving assignment {}", assignment);
-        Assignment newAssignment = assignmentRepository.saveAndFlush(assignment);
-        log.info("Saved assignment {}", newAssignment);
-
-        flattenedDeviceAssignmentService.createAndPublishFlattenedAssignmentsSync(newAssignment);
-
-        return newAssignment;
+        return assignmentCreationService.saveAndProject(assignment);
     }
 
     private DeviceGroup getDeviceGroupOrThrow(Long id) {
         return deviceGroupRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Device group not found: " + id));
-    }
-
-    private void assertNoExistingActiveAssignment(Long resourceRef, Long deviceGroupRef) {
-        if (existingDeviceGroupAssignment(deviceGroupRef, resourceRef)) {
-            throw new ConflictException(
-                    "Active assignment already exists for resource " + resourceRef + " and device group " + deviceGroupRef
-            );
-        }
     }
 
     public List<Assignment> getAllActiveAssignments() {
@@ -148,10 +118,6 @@ public class DeviceAssignmentService {
         if (assignment.getDeviceGroupRef() == null) {
             throw new ResourceNotFoundException("Device assignment not found: " + assignment.getId());
         }
-    }
-
-    private boolean existingDeviceGroupAssignment(Long deviceGroupRef, Long resourceRef) {
-        return assignmentRepository.findAssignmentsByDeviceGroupRefAndResourceRefAndAssignmentRemovedDateIsNull(deviceGroupRef, resourceRef).isPresent();
     }
 
     public List<Assignment> getActiveAssignmentsByResource(Long resourceId) {
