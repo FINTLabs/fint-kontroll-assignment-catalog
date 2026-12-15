@@ -93,7 +93,6 @@ class FlattenedDeviceAssignmentServiceIntegrationTest extends DatabaseIntegratio
     void setUp() {
         deviceId = 999999L;
         deviceGroupId = 12345L;
-        assignmentId =  777L;
         deviceAzureId = UUID.randomUUID();
         deviceGroupAzureId = UUID.randomUUID();
 
@@ -124,11 +123,11 @@ class FlattenedDeviceAssignmentServiceIntegrationTest extends DatabaseIntegratio
         deviceGroupMembershipRepository.saveAndFlush(membership);
 
         assignment = new Assignment();
-        assignment.setId(assignmentId);
         assignment.setDeviceGroupRef(deviceGroupId);
         assignment.setEntraGroupId(deviceGroupAzureId);
         assignment.setResourceRef(1L);
-        assignmentRepository.saveAndFlush(assignment);
+        assignment = assignmentRepository.saveAndFlush(assignment);
+        assignmentId = assignment.getId();
     }
 
     @Test

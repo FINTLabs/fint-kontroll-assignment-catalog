@@ -39,7 +39,6 @@ class UserSpecificationBuilderIntegrationTest extends DatabaseIntegrationTest {
 
     Assignment assignment = Assignment.builder()
             .entraGroupId(UUID.randomUUID())
-            .id(1L)
             .userRef(1L)
             .resourceRef(1L)
             .assignmentRemovedDate(null)

@@ -9,6 +9,10 @@ logging:
 
 
 spring:
+  test:
+    database:
+      replace: any
+
   jpa:
     properties:
       hibernate:
