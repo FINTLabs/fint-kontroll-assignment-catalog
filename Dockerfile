@@ -1,9 +1,9 @@
-FROM gradle:8.10-jdk21@sha256:963d59f7f22767da4efbcf46b661361b61af5fb88b0309da1071c4234c647eba as builder
+FROM gradle:9.9.4-jdk25-noble@sha256:a00f2904c0fad9e05eaec9ea81ba7bf31e9e786371b79f233a50709129e1529b as builder
 USER root
 COPY . .
 RUN gradle -x test --no-daemon build
 
-FROM gcr.io/distroless/java21@sha256:29750d2a367acdc928604e0e188e7ca8025ee29b0e6d19eae15a72e4e43dc8fe
+FROM gcr.io/distroless/java25@sha256:954d156a5bc4f3a7ccd53b2e07cb7b246f50a0ccd77713a7fb735e8d86432815
 ENV JAVA_TOOL_OPTIONS -XX:+ExitOnOutOfMemoryError
 COPY --from=builder /home/gradle/build/libs/fint-kontroll-assignment-catalog-*.jar /data/app.jar
 CMD ["/data/app.jar"]
