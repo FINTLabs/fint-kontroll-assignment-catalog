@@ -12,6 +12,11 @@ updates:
       - dependency-name: "org.springframework*"
         update-types:
           - "version-update:semver-major"
+    groups:
+      gradle-minor-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -20,3 +25,18 @@ updates:
     labels:
       - dependencies
       - github-actions
+    groups:
+      github-actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-patch:
+        update-types:
+          - minor
+          - patch
