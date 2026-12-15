@@ -108,6 +108,23 @@ jobs:
           renderEngine: 'kustomize'
           kustomizationPath: 'kustomize/overlays/${{ steps.environment.outputs.result }}/${{ matrix.org }}'
 
+      - name: Substitute image into baked manifest
+        id: substitute
+        uses: azure/k8s-artifact-substitute@v2.0.0
+        with:
+          manifests: ${{ steps.bake.outputs.manifestsBundle }}
+          images: ${{ needs.build-and-push.outputs.tags }}
+
+      - name: Copy substituted manifest into workspace
+        id: bake-in-workspace
+        env:
+          SUBSTITUTED_MANIFEST: ${{ steps.substitute.outputs.manifests }}
+        run: |
+          manifest="$GITHUB_WORKSPACE/.baked/manifest.yaml"
+          mkdir -p "$GITHUB_WORKSPACE/.baked"
+          cp -- "$SUBSTITUTED_MANIFEST" "$manifest"
+          printf 'manifest=%s\n' "$manifest" >> "$GITHUB_OUTPUT"
+
       - uses: azure/login@v3.1.0
         with:
           creds: "${{ secrets[format('AKS_{0}_FINT_GITHUB', steps.environment.outputs.result)] }}"
@@ -128,6 +145,6 @@ jobs:
         uses: azure/k8s-deploy@v7.0.1
         with:
           action: deploy
-          manifests: ${{ steps.bake.outputs.manifestsBundle }}
-          images: ${{ needs.build-and-push.outputs.tags }}
+          manifests: ${{ steps.bake-in-workspace.outputs.manifest }}
           namespace: ${{ matrix.org }}
+          pull-images: false
