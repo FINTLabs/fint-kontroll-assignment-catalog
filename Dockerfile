@@ -1,4 +1,4 @@
-FROM gradle:8.10-jdk21@sha256:963d59f7f22767da4efbcf46b661361b61af5fb88b0309da1071c4234c647eba as builder
+FROM gradle:9.9-jdk21@sha256:19299915aea1616dbc8d366516f60ca5f7c0d6f150b36146c9ba00bb801e2ed2 as builder
 USER root
 COPY . .
 RUN gradle -x test --no-daemon build
