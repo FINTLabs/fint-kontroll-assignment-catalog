@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Repository
@@ -128,19 +129,48 @@ public interface FlattenedAssignmentRepository extends JpaRepository<FlattenedAs
 
     List<FlattenedAssignment> findByUserEntraMembershipEntraStatusInAndAssignmentTerminationDateIsNullAndAssignmentId(List<EntraMembershipSyncStatus> entraStatuses, Long assignmentId);
 
-    @Query("""
-            SELECT COUNT(DISTINCT membership.id)
+    String ASSIGNMENTS_FOR_RESOURCE = """
             FROM FlattenedAssignment fa
             JOIN fa.userEntraMembership membership
             WHERE fa.resourceRef = :resourceRef
-            AND fa.applicationResourceLocationOrgUnitId = :orgUnitId
             AND fa.assignmentTerminationDate IS NULL
             AND membership.membershipStatus = :membershipStatus
-            """)
-    long countDistinctMembershipsByResourceRefAndOrgUnitIdAndMembershipStatus(
+            """;
+
+    @Query("SELECT COUNT(DISTINCT membership.userEntraId) " + ASSIGNMENTS_FOR_RESOURCE)
+    long countDistinctAssigneesByResourceRefAndMembershipStatus(
+            @Param("resourceRef") Long resourceRef,
+            @Param("membershipStatus") MembershipStatus membershipStatus);
+
+    @Query("SELECT COUNT(DISTINCT membership.userEntraId) " + ASSIGNMENTS_FOR_RESOURCE +
+            "AND fa.applicationResourceLocationOrgUnitId = :orgUnitId")
+    long countDistinctAssigneesByResourceRefAndOrgUnitIdAndMembershipStatus(
             @Param("resourceRef") Long resourceRef,
             @Param("orgUnitId") String orgUnitId,
             @Param("membershipStatus") MembershipStatus membershipStatus);
+
+    String ASSIGNMENTS_IN_SCOPE = ASSIGNMENTS_FOR_RESOURCE +
+            "AND (:orgUnitId IS NULL OR fa.applicationResourceLocationOrgUnitId = :orgUnitId) ";
+
+    @Query("SELECT COUNT(fa) > 0 " + ASSIGNMENTS_IN_SCOPE + "AND membership.userEntraId = :userEntraId")
+    boolean isUserAssigned(@Param("userEntraId") UUID userEntraId,
+                           @Param("resourceRef") Long resourceRef,
+                           @Param("orgUnitId") String orgUnitId,
+                           @Param("membershipStatus") MembershipStatus membershipStatus);
+
+    @Query("""
+            SELECT COUNT(DISTINCT member.identityProviderUserObjectId)
+            FROM Membership member
+            WHERE member.roleId = :roleRef
+            AND UPPER(member.memberStatus) = 'ACTIVE'
+            AND member.identityProviderUserObjectId IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1
+            """ + ASSIGNMENTS_IN_SCOPE + "AND membership.userEntraId = member.identityProviderUserObjectId)")
+    long countNewRoleAssignees(@Param("roleRef") Long roleRef,
+                               @Param("resourceRef") Long resourceRef,
+                               @Param("orgUnitId") String orgUnitId,
+                               @Param("membershipStatus") MembershipStatus membershipStatus);
 
     @QueryHints({
             @QueryHint(name = AvailableHints.HINT_FETCH_SIZE, value = "5000"),

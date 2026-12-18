@@ -16,8 +16,6 @@ import java.util.UUID;
 public interface UserEntraMembershipRepository extends JpaRepository<UserEntraMembership, Long> {
     Optional<UserEntraMembership> findByUserEntraIdAndResourceEntraId(UUID userEntraId, UUID resourceEntraId);
 
-    boolean existsByUserEntraIdAndResourceEntraIdAndMembershipStatus(UUID userEntraId, UUID resourceEntraId, MembershipStatus membershipStatus);
-
     List<UserEntraMembership> findAllByEntraStatus(EntraMembershipSyncStatus entraStatus);
 
     List<UserEntraMembership> findAllByEntraStatusAndUserEntraId(EntraMembershipSyncStatus entraStatus, UUID userEntraId);

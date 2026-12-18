@@ -65,12 +65,9 @@ public class AssignmentService {
 
         enrichByResource(assignment, resource);
 
-        boolean availableCapacity = licenseEnforcementService.validateAssignmentCapacity(assignment);
-        log.info("Validated license capacity for resource {} : {}",
-                assignment.getResourceRef(), availableCapacity ? "Success" : "Failure");
-        if (!availableCapacity) {
-            throw new ConflictException("Can't assign more licenses for resource " + assignment.getResourceRef()); //TODO make a better message
-        }
+        licenseEnforcementService.getAssignmentCapacityFailure(assignment).ifPresent(reason -> {
+            throw new ConflictException(reason);
+        });
 
         log.info("Saving assignment {}", assignment);
         Assignment newAssignment = assignmentRepository.saveAndFlush(assignment);
@@ -161,7 +158,7 @@ public class AssignmentService {
     }
 
     private void handleDirectUserAssignment(Assignment assignment, Long userRef, Long resourceRef) {
-        if (existingDirectUserAssignmentNotTerminated(assignment)) {
+        if (existingDirectUserAssignment(assignment)) {
             log.warn("Active assignment already exists for user {} and resource {}", userRef, resourceRef);
             throw new ConflictException("Active assignment already exists for user " + userRef + " and resource " + resourceRef);
         }
@@ -213,7 +210,7 @@ public class AssignmentService {
         });
     }
 
-    private boolean existingDirectUserAssignmentNotTerminated(Assignment assignment) {
+    private boolean existingDirectUserAssignment(Assignment assignment) {
         return assignmentRepository.findAssignmentByUserRefAndResourceRefAndAssignmentRemovedDateIsNull(
                 assignment.getUserRef(),
                 assignment.getResourceRef()

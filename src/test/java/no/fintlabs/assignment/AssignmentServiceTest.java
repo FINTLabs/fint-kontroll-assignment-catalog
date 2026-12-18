@@ -6,6 +6,7 @@ import no.fintlabs.assignment.exception.AssignmentException;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentService;
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentService;
 import no.fintlabs.enforcement.LicenseEnforcementService;
+import no.fintlabs.exception.ConflictException;
 import no.fintlabs.opa.OpaService;
 import no.fintlabs.resource.Resource;
 import no.fintlabs.exception.ResourceNotFoundException;
@@ -254,7 +255,7 @@ class AssignmentServiceTest {
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
         given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
-        given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
+        given(licenseEnforcementService.getAssignmentCapacityFailure(any(Assignment.class))).willReturn(Optional.empty());
 
         NearestResourceLocationDto nearestResourceLocationDto = new NearestResourceLocationDto("orgid1", "OrgUnit no 1");
         given(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(1L, "orgid1")).willReturn(Optional.of(nearestResourceLocationDto));
@@ -262,9 +263,27 @@ class AssignmentServiceTest {
         Assignment returnedAssignment = assignmentService.createNewAssignment(1L, "orgid1", 1L, null);
 
         assertThat(returnedAssignment).isEqualTo(assignment);
-        verify(licenseEnforcementService,times(1)).validateAssignmentCapacity(isA(Assignment.class));
+        verify(licenseEnforcementService,times(1)).getAssignmentCapacityFailure(isA(Assignment.class));
         verify(assignmentRepository, times(1)).saveAndFlush(any());
         verify(flattenedAssignmentService).createForNewAssignment(assignment);
+    }
+
+    @Test
+    void capacityConflictReturnsSpecificReason() {
+        given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
+        given(resourceAssignmentValidator.getActiveResourceOrThrow(1L))
+                .willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
+        given(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(1L, "orgid1"))
+                .willReturn(Optional.of(new NearestResourceLocationDto("orgid1", "OrgUnit no 1")));
+        String reason = "Cannot assign resource 1 at location orgid1: projected location usage 2 exceeds license limit 1.";
+        given(licenseEnforcementService.getAssignmentCapacityFailure(any(Assignment.class)))
+                .willReturn(Optional.of(reason));
+
+        ConflictException exception = assertThrows(ConflictException.class,
+                () -> assignmentService.createNewAssignment(1L, "orgid1", 1L, null));
+
+        assertThat(exception.getMessage()).isEqualTo(reason);
+        verify(assignmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -279,7 +298,7 @@ class AssignmentServiceTest {
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
         given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
-        given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
+        given(licenseEnforcementService.getAssignmentCapacityFailure(any(Assignment.class))).willReturn(Optional.empty());
         given(applicationResourceLocationService.getNearestApplicationResourceLocationForOrgUnit(1L, "orgid1")).willReturn(Optional.empty());
 
         Assignment returnedAssignment = assignmentService.createNewAssignment(1L, "orgid1", 1L, null);
@@ -493,7 +512,7 @@ class AssignmentServiceTest {
         given(userRepository.findById(1L)).willReturn(Optional.of(userWithEntraId()));
         given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
-        given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
+        given(licenseEnforcementService.getAssignmentCapacityFailure(any(Assignment.class))).willReturn(Optional.empty());
 
         Assignment returnedAssignment = assignmentService.createNewAssignment(1L, "orgid", 1L, null);
 
@@ -515,7 +534,7 @@ class AssignmentServiceTest {
         given(roleRepository.findById(1L)).willReturn(Optional.of(activeRole));
         given(resourceAssignmentValidator.getActiveResourceOrThrow(1L)).willReturn(Resource.builder().id(1L).resourceName("Resource 1").status("ACTIVE").build());
         given(assignmentRepository.saveAndFlush(any())).willReturn(assignment);
-        given(licenseEnforcementService.validateAssignmentCapacity(any(Assignment.class))).willReturn(true);
+        given(licenseEnforcementService.getAssignmentCapacityFailure(any(Assignment.class))).willReturn(Optional.empty());
 
         Assignment returnedAssignment = assignmentService.createNewAssignment(1L, "orgid", null, 1L);
 

@@ -4,15 +4,11 @@ import no.fintlabs.applicationresourcelocation.ApplicationResourceLocation;
 import no.fintlabs.applicationresourcelocation.ApplicationResourceLocationRepository;
 import no.fintlabs.assignment.Assignment;
 import no.fintlabs.assignment.AssignmentRepository;
-import no.fintlabs.assignment.user.entra.UserEntraMembershipRepository;
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentRepository;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentRepository;
-import no.fintlabs.assignment.device.entra.DeviceEntraMembershipRepository;
 import no.fintlabs.device.group.DeviceGroup;
-import no.fintlabs.device.groupmembership.DeviceGroupMembershipRepository;
 import no.fintlabs.entra.membership.MembershipStatus;
 import no.fintlabs.kodeverk.Handhevingstype;
-import no.fintlabs.membership.MembershipRepository;
 import no.fintlabs.resource.Resource;
 import no.fintlabs.resource.ResourceAvailabilityPublishingComponent;
 import no.fintlabs.resource.ResourceRepository;
@@ -49,17 +45,9 @@ class LicenseEnforcementServiceTest {
     @Mock
     private AssignmentRepository assignmentRepository;
     @Mock
-    private UserEntraMembershipRepository userEntraMembershipRepository;
-    @Mock
-    private DeviceEntraMembershipRepository deviceEntraMembershipRepository;
-    @Mock
     private FlattenedAssignmentRepository flattenedAssignmentRepository;
     @Mock
     private FlattenedDeviceAssignmentRepository flattenedDeviceAssignmentRepository;
-    @Mock
-    private MembershipRepository membershipRepository;
-    @Mock
-    private DeviceGroupMembershipRepository deviceGroupMembershipRepository;
     @Mock
     private ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
@@ -189,9 +177,9 @@ class LicenseEnforcementServiceTest {
     void updateAssignedLicenseUpdatesResourceWhenNoLocationsExist() {
         given(resourceRepository.lockByResourceId(1L)).willReturn(resource);
         given(applicationResourceLocationRepository.lockByApplicationResourceId(1L)).willReturn(List.of());
-        given(userEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE))
+        given(flattenedAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(1L, MembershipStatus.ACTIVE))
                 .willReturn(2L);
-        given(deviceEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE))
+        given(flattenedDeviceAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(1L, MembershipStatus.ACTIVE))
                 .willReturn(3L);
 
         boolean updated = licenseEnforcementService.recalculateAssignedResources(assignment);
@@ -222,13 +210,8 @@ class LicenseEnforcementServiceTest {
     void validateAssignmentCapacityAllowsProjectedDirectUserMembershipAtLimit() {
         resource.setResourceLimit(10L);
         applicationResourceLocation.setResourceLimit(10L);
-        givenLockedResourceAndLocation();
+        givenLockedResourceAndTargetLocation();
         givenActiveMembershipCounts(9L, 0L, 9L, 0L);
-        given(userEntraMembershipRepository.existsByUserEntraIdAndResourceEntraIdAndMembershipStatus(
-                assignment.getEntraUserId(),
-                RESOURCE_ENTRA_ID,
-                MembershipStatus.ACTIVE))
-                .willReturn(false);
 
         boolean allowed = licenseEnforcementService.validateAssignmentCapacity(assignment);
 
@@ -240,15 +223,47 @@ class LicenseEnforcementServiceTest {
     }
 
     @Test
+    void nullLocationLimitDoesNotRestrictCapacity() {
+        applicationResourceLocation.setResourceLimit(null);
+        givenLockedResourceAndTargetLocation();
+        givenActiveMembershipCounts(0L, 0L, 0L, 0L);
+
+        assertThat(licenseEnforcementService.validateAssignmentCapacity(assignment)).isTrue();
+
+        applicationResourceLocation.setResourceLimit(0L);
+        assertThat(licenseEnforcementService.validateAssignmentCapacity(assignment)).isFalse();
+
+        applicationResourceLocation.setResourceLimit(null);
+        resource.setResourceLimit(0L);
+        assertThat(licenseEnforcementService.validateAssignmentCapacity(assignment)).isFalse();
+    }
+
+    @Test
+    void capacityFailureExplainsResourceLimit() {
+        resource.setResourceLimit(9L);
+        givenLockedResourceAndTargetLocation();
+        givenActiveMembershipCounts(9L, 0L, 1L, 0L);
+
+        assertThat(licenseEnforcementService.getAssignmentCapacityFailure(assignment))
+                .contains("Cannot assign resource 1: projected resource usage 10 exceeds license limit 9.");
+    }
+
+    @Test
+    void capacityFailureExplainsLocationLimit() {
+        resource.setResourceLimit(10L);
+        applicationResourceLocation.setResourceLimit(1L);
+        givenLockedResourceAndTargetLocation();
+        givenActiveMembershipCounts(1L, 0L, 1L, 0L);
+
+        assertThat(licenseEnforcementService.getAssignmentCapacityFailure(assignment))
+                .contains("Cannot assign resource 1 at location org1: projected location usage 2 exceeds license limit 1.");
+    }
+
+    @Test
     void validateAssignmentCapacityReturnsFalseWhenProjectedDirectUserMembershipExceedsLimit() {
         resource.setResourceLimit(9L);
-        givenLockedResourceAndLocation();
+        givenLockedResourceAndTargetLocation();
         givenActiveMembershipCounts(9L, 0L, 1L, 0L);
-        given(userEntraMembershipRepository.existsByUserEntraIdAndResourceEntraIdAndMembershipStatus(
-                assignment.getEntraUserId(),
-                RESOURCE_ENTRA_ID,
-                MembershipStatus.ACTIVE))
-                .willReturn(false);
 
         boolean allowed = licenseEnforcementService.validateAssignmentCapacity(assignment);
 
@@ -266,10 +281,8 @@ class LicenseEnforcementServiceTest {
                 .deviceGroupRef(30L)
                 .applicationResourceLocationOrgUnitId("org1")
                 .build();
-        givenLockedResourceAndLocation();
+        givenLockedResourceAndTargetLocation();
         givenActiveMembershipCounts(2L, 3L, 1L, 2L);
-        given(deviceGroupMembershipRepository.countActiveDeviceGroupMembersWithoutActiveEntraMembership(
-                30L, RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE)).willReturn(0L);
 
         boolean allowed = licenseEnforcementService.validateAssignmentCapacity(deviceAssignment);
 
@@ -286,16 +299,22 @@ class LicenseEnforcementServiceTest {
                 .deviceGroupRef(30L)
                 .applicationResourceLocationOrgUnitId("org1")
                 .build();
-        givenLockedResourceAndLocation();
+        givenLockedResourceAndTargetLocation();
         givenActiveMembershipCounts(2L, 3L, 1L, 2L);
-        given(deviceGroupMembershipRepository.countActiveDeviceGroupMembersWithoutActiveEntraMembership(
-                30L, RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE)).willReturn(1L);
+        given(flattenedDeviceAssignmentRepository.countNewDeviceGroupAssignees(
+                30L, 1L, null, MembershipStatus.ACTIVE)).willReturn(1L);
 
         boolean allowed = licenseEnforcementService.validateAssignmentCapacity(deviceAssignment);
 
         assertThat(allowed).isFalse();
         verify(resourceRepository, never()).save(resource);
         verify(applicationResourceLocationRepository, never()).save(applicationResourceLocation);
+    }
+
+    private void givenLockedResourceAndTargetLocation() {
+        given(resourceRepository.lockByResourceId(1L)).willReturn(resource);
+        given(applicationResourceLocationRepository.lockByApplicationResourceIdAndOrgUnitId(1L, "org1"))
+                .willReturn(List.of(applicationResourceLocation));
     }
 
     private void givenLockedResourceAndLocation() {
@@ -305,13 +324,13 @@ class LicenseEnforcementServiceTest {
     }
 
     private void givenActiveMembershipCounts(long userResourceCount, long deviceResourceCount, long userLocationCount, long deviceLocationCount) {
-        given(userEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE))
+        given(flattenedAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(1L, MembershipStatus.ACTIVE))
                 .willReturn(userResourceCount);
-        given(deviceEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(RESOURCE_ENTRA_ID, MembershipStatus.ACTIVE))
+        given(flattenedDeviceAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(1L, MembershipStatus.ACTIVE))
                 .willReturn(deviceResourceCount);
-        given(flattenedAssignmentRepository.countDistinctMembershipsByResourceRefAndOrgUnitIdAndMembershipStatus(1L, "org1", MembershipStatus.ACTIVE))
+        given(flattenedAssignmentRepository.countDistinctAssigneesByResourceRefAndOrgUnitIdAndMembershipStatus(1L, "org1", MembershipStatus.ACTIVE))
                 .willReturn(userLocationCount);
-        given(flattenedDeviceAssignmentRepository.countDistinctMembershipsByResourceRefAndOrgUnitIdAndMembershipStatus(1L, "org1", MembershipStatus.ACTIVE))
+        given(flattenedDeviceAssignmentRepository.countDistinctAssigneesByResourceRefAndOrgUnitIdAndMembershipStatus(1L, "org1", MembershipStatus.ACTIVE))
                 .willReturn(deviceLocationCount);
     }
 }

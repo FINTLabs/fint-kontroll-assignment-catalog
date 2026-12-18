@@ -126,11 +126,11 @@ When a flattened assignment is terminated, the service checks whether another ac
 
 ## License counting and hard stop
 
-License counting is based on desired active Entra memberships, not on the number of top-level assignments.
+Both capacity validation and reconciliation count distinct user Entra IDs plus distinct device Entra IDs. An assignee counts when a flattened assignment for the internal `resourceRef` has no termination date and its linked membership has `membershipStatus = ACTIVE`. Entra synchronization status does not affect this calculation.
 
-- The resource total counts distinct `ACTIVE` user and device Entra memberships linked to flattened assignments for the resource group.
-- The count for an application-resource location is the number of distinct active flattened user memberships at that location plus distinct active flattened device memberships at that location.
-- The same user/device appearing through several roles/groups only counts once for a resource, because the Entra-membership table is unique on the user/device and resource Entra ids.
+- A user or device counts once per resource across all assignment paths, even if the paths reference different Entra groups. Resources that share an Entra group have independent counts.
+- Each location counts only assignments whose `applicationResourceLocationOrgUnitId` matches that location. A user assigned through two locations counts once at each location and once globally.
+- Assignments without a location contribute only to the resource total.
 - Counts are recalculated when flattened assignments are created or terminated, when role/device-group changes affect an assignment, after a user Entra-id migration, and by the manual reconciliation endpoint.
 
 `POST /api/assignments/update-assigned-resources-usage` recalculates every resource in batches of 500. The equivalent device maintenance endpoint is `POST /api/device-assignments/update-assigned-resources-usage`.
@@ -142,13 +142,11 @@ fint.kontroll.assignment-catalog.license-enforcement.hardstop-enable = true
 resource.licenseEnforcement = HARDSTOP
 ```
 
-For a hard-stop assignment, the service locks the resource and its application-resource locations, calculates the current counts, and adds the projected new memberships before saving.
+For a hard-stop assignment, the service locks the resource and the resolved target location. It calculates the increase independently for each. For example, if a user already has access through school A, adding access through school B requires one available license at B and adds zero to the resource total.
 
-- A direct user assignment adds `1` only when the user is not already active in the resource Entra group.
-- A role assignment adds the active members of the role that do not already have an active membership in the resource Entra group.
-- A device-group assignment does the same for active devices in the device group.
-- The request is rejected with `409 Conflict` when the projected resource total exceeds `resourceLimit`, or a resolved location total exceeds that location's `resourceLimit`.
-- A `null` limit is treated as `0` for a hard-stop resource/location.
+- A direct user, role or device group adds only the distinct eligible assignees who are new to the resource or location being checked.
+- The request is rejected with `409 Conflict` when the projected resource total exceeds `resourceLimit` or the projected target location total exceeds its own `resourceLimit`. Overages at other locations do not block the request.
+- A `null` resource limit is treated as `0`; a `null` location limit means that location has no limit. An explicit `0` location limit allows no assignees.
 - If no nearest application-resource location was found during creation, there is no location count to project against. In that case only the resource total can reject the request.
 
 For resources without `HARDSTOP`, creation is allowed and the count is recalculated afterwards.

@@ -21,6 +21,13 @@ public interface ApplicationResourceLocationRepository extends JpaRepository<App
             """)
     List<ApplicationResourceLocation> lockByApplicationResourceId(@Param("resourceId") Long resourceId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select arl from ApplicationResourceLocation arl
+            where arl.applicationResourceId = :resourceId and arl.orgUnitId = :orgUnitId
+            """)
+    List<ApplicationResourceLocation> lockByApplicationResourceIdAndOrgUnitId(
+            @Param("resourceId") Long resourceId, @Param("orgUnitId") String orgUnitId);
 
     @Query("SELECT new no.fintlabs.applicationresourcelocation.NearestResourceLocationDto(arl.orgUnitId, arl.orgUnitName) " +
             "FROM ApplicationResourceLocation arl " +

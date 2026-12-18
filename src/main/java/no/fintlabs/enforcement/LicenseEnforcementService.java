@@ -6,15 +6,11 @@ import no.fintlabs.applicationresourcelocation.ApplicationResourceLocation;
 import no.fintlabs.applicationresourcelocation.ApplicationResourceLocationRepository;
 import no.fintlabs.assignment.Assignment;
 import no.fintlabs.assignment.AssignmentRepository;
-import no.fintlabs.assignment.user.entra.UserEntraMembershipRepository;
 import no.fintlabs.assignment.user.projection.FlattenedAssignmentRepository;
 import no.fintlabs.assignment.device.projection.FlattenedDeviceAssignmentRepository;
-import no.fintlabs.assignment.device.entra.DeviceEntraMembershipRepository;
-import no.fintlabs.device.groupmembership.DeviceGroupMembershipRepository;
 import no.fintlabs.device.group.DeviceGroup;
 import no.fintlabs.entra.membership.MembershipStatus;
 import no.fintlabs.kodeverk.Handhevingstype;
-import no.fintlabs.membership.MembershipRepository;
 import no.fintlabs.resource.Resource;
 import no.fintlabs.resource.ResourceAvailabilityPublishingComponent;
 import no.fintlabs.resource.ResourceRepository;
@@ -25,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -37,12 +33,8 @@ public class LicenseEnforcementService {
     private final ApplicationResourceLocationRepository applicationResourceLocationRepository;
     private final ResourceAvailabilityPublishingComponent resourceAvailabilityPublishingComponent;
     private final AssignmentRepository assignmentRepository;
-    private final UserEntraMembershipRepository userEntraMembershipRepository;
-    private final DeviceEntraMembershipRepository deviceEntraMembershipRepository;
     private final FlattenedAssignmentRepository flattenedAssignmentRepository;
     private final FlattenedDeviceAssignmentRepository flattenedDeviceAssignmentRepository;
-    private final MembershipRepository membershipRepository;
-    private final DeviceGroupMembershipRepository deviceGroupMembershipRepository;
     private final ResourceCountRefreshScheduler resourceCountRefreshScheduler;
 
     @Value("${fint.kontroll.assignment-catalog.license-enforcement.hardstop-enable:true}")
@@ -116,95 +108,86 @@ public class LicenseEnforcementService {
     }
 
     public boolean validateAssignmentCapacity(Assignment assignment) {
-        if (assignment == null) {
-            log.warn("Cannot validate assigned resources without an assignment");
-            return false;
-        }
+        return getAssignmentCapacityFailure(assignment).isEmpty();
+    }
 
+    public Optional<String> getAssignmentCapacityFailure(Assignment assignment) {
         Resource resource = resourceRepository.lockByResourceId(assignment.getResourceRef());
         if (!isHardStop(resource)) {
-            return true;
+            return Optional.empty();
         }
 
-        List<ApplicationResourceLocation> locations = applicationResourceLocationRepository.lockByApplicationResourceId(resource.getId());
-        long projectedDelta = projectedMembershipDelta(assignment, resource);
-        AssignedResourceCounts projectedCounts = addProjectedDelta(countAssignedResources(resource, locations), assignment, projectedDelta);
+        String orgUnitId = assignment.getApplicationResourceLocationOrgUnitId();
+        List<ApplicationResourceLocation> targets = orgUnitId == null
+                ? List.of()
+                : applicationResourceLocationRepository.lockByApplicationResourceIdAndOrgUnitId(resource.getId(), orgUnitId);
 
-        return !exceedsLimits(resource, projectedCounts);
+        // An assignee already counted globally can still be new to the target location.
+        long resourceCount = countActiveAssignees(resource) + countNewAssignees(assignment, null);
+        long locationDelta = targets.isEmpty() ? 0L : countNewAssignees(assignment, orgUnitId);
+        List<ApplicationResourceLocationCount> targetCounts = targets.stream()
+                .map(location -> new ApplicationResourceLocationCount(location,
+                        countActiveAssigneesForLocation(resource.getId(), orgUnitId) + locationDelta))
+                .toList();
+
+        return capacityFailure(resource, new AssignedResourceCounts(resourceCount, targetCounts));
     }
 
     private AssignedResourceCounts countAssignedResources(Resource resource, List<ApplicationResourceLocation> locations) {
         return new AssignedResourceCounts(
-                countActiveMemberships(resource),
+                countActiveAssignees(resource),
                 locations.stream()
                         .map(location -> new ApplicationResourceLocationCount(
                                 location,
-                                countActiveMembershipsForLocation(resource.getId(), location.getOrgUnitId())
+                                countActiveAssigneesForLocation(resource.getId(), location.getOrgUnitId())
                         ))
                         .toList()
         );
     }
 
-    private AssignedResourceCounts addProjectedDelta(AssignedResourceCounts counts, Assignment assignment, long delta) {
-        if (delta <= 0) {
-            return counts;
-        }
-
-        return new AssignedResourceCounts(
-                counts.resourceCount() + delta,
-                counts.locationCounts().stream()
-                        .map(locationCount -> Objects.equals(locationCount.location().getOrgUnitId(), assignment.getApplicationResourceLocationOrgUnitId())
-                                ? new ApplicationResourceLocationCount(locationCount.location(), locationCount.count() + delta)
-                                : locationCount)
-                        .toList()
-        );
-    }
-
-    private long projectedMembershipDelta(Assignment assignment, Resource resource) {
-        UUID resourceEntraId = resource.getIdentityProviderGroupObjectId();
-        if (resourceEntraId == null) {
-            return 0L;
-        }
+    // A null orgUnitId includes all assignments for the resource, even those without a location.
+    private long countNewAssignees(Assignment assignment, String orgUnitId) {
+        Long resourceRef = assignment.getResourceRef();
         if (assignment.getUserRef() != null) {
-            UUID userEntraId = assignment.getEntraUserId();
-            if (userEntraId == null) {
+            if (assignment.getEntraUserId() == null) {
                 return 0L;
             }
-            return userEntraMembershipRepository.existsByUserEntraIdAndResourceEntraIdAndMembershipStatus(
-                    userEntraId,
-                    resourceEntraId,
-                    MembershipStatus.ACTIVE)
-                    ? 0L
-                    : 1L;
+            boolean alreadyAssigned = flattenedAssignmentRepository.isUserAssigned(
+                    assignment.getEntraUserId(), resourceRef, orgUnitId, MembershipStatus.ACTIVE);
+            return alreadyAssigned ? 0L : 1L;
         }
         if (assignment.getRoleRef() != null) {
-            return membershipRepository.countActiveRoleMembersWithoutActiveEntraMembership(
-                    assignment.getRoleRef(),
-                    resourceEntraId,
-                    MembershipStatus.ACTIVE);
+            return flattenedAssignmentRepository.countNewRoleAssignees(
+                    assignment.getRoleRef(), resourceRef, orgUnitId, MembershipStatus.ACTIVE);
         }
         if (assignment.getDeviceGroupRef() != null) {
-            return deviceGroupMembershipRepository.countActiveDeviceGroupMembersWithoutActiveEntraMembership(
-                    assignment.getDeviceGroupRef(),
-                    resourceEntraId,
-                    MembershipStatus.ACTIVE);
+            return flattenedDeviceAssignmentRepository.countNewDeviceGroupAssignees(
+                    assignment.getDeviceGroupRef(), resourceRef, orgUnitId, MembershipStatus.ACTIVE);
         }
         return 0L;
     }
 
     private boolean exceedsLimits(Resource resource, AssignedResourceCounts counts) {
+        return capacityFailure(resource, counts).isPresent();
+    }
+
+    private Optional<String> capacityFailure(Resource resource, AssignedResourceCounts counts) {
         if (counts.resourceCount() > resourceLimit(resource)) {
             log.info("Resource limit exceeded for ref {}", resource.getId());
-            return true;
+            return Optional.of("Cannot assign resource " + resource.getId() + ": projected resource usage "
+                    + counts.resourceCount() + " exceeds license limit " + resourceLimit(resource) + ".");
         }
         for (ApplicationResourceLocationCount locationCount : counts.locationCounts()) {
-            if (locationCount.count() > locationLimit(locationCount.location())) {
+            Long limit = locationCount.location().getResourceLimit();
+            if (limit != null && locationCount.count() > limit) {
                 log.info("Application resource limit exceeded for ref {} and orgUnitId {}",
                         resource.getId(), locationCount.location().getOrgUnitId());
-                return true;
+                return Optional.of("Cannot assign resource " + resource.getId() + " at location "
+                        + locationCount.location().getOrgUnitId() + ": projected location usage "
+                        + locationCount.count() + " exceeds license limit " + limit + ".");
             }
         }
-        return false;
+        return Optional.empty();
     }
 
     private void persistCounts(Resource resource, AssignedResourceCounts counts) {
@@ -231,25 +214,19 @@ public class LicenseEnforcementService {
         return resource.getResourceLimit() == null ? 0L : resource.getResourceLimit();
     }
 
-    private long locationLimit(ApplicationResourceLocation location) {
-        return location.getResourceLimit() == null ? 0L : location.getResourceLimit();
+    private long countActiveAssignees(Resource resource) {
+        return flattenedAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(
+                resource.getId(), MembershipStatus.ACTIVE)
+                + flattenedDeviceAssignmentRepository.countDistinctAssigneesByResourceRefAndMembershipStatus(
+                resource.getId(), MembershipStatus.ACTIVE);
     }
 
-    private long countActiveMemberships(Resource resource) {
-        if (resource.getIdentityProviderGroupObjectId() == null) {
-            return 0L;
-        }
-
-        return userEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(resource.getIdentityProviderGroupObjectId(), MembershipStatus.ACTIVE)
-                + deviceEntraMembershipRepository.countByResourceEntraIdAndMembershipStatus(resource.getIdentityProviderGroupObjectId(), MembershipStatus.ACTIVE);
-    }
-
-    private long countActiveMembershipsForLocation(Long resourceId, String orgUnitId) {
-        return flattenedAssignmentRepository.countDistinctMembershipsByResourceRefAndOrgUnitIdAndMembershipStatus(
+    private long countActiveAssigneesForLocation(Long resourceId, String orgUnitId) {
+        return flattenedAssignmentRepository.countDistinctAssigneesByResourceRefAndOrgUnitIdAndMembershipStatus(
                 resourceId,
                 orgUnitId,
                 MembershipStatus.ACTIVE)
-                + flattenedDeviceAssignmentRepository.countDistinctMembershipsByResourceRefAndOrgUnitIdAndMembershipStatus(
+                + flattenedDeviceAssignmentRepository.countDistinctAssigneesByResourceRefAndOrgUnitIdAndMembershipStatus(
                 resourceId,
                 orgUnitId,
                 MembershipStatus.ACTIVE);

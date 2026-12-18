@@ -196,10 +196,27 @@ class LicenseEnforcementServiceConcurrencyTest extends DatabaseIntegrationTest {
         assertThat(resource.getNumberOfResourcesAssigned()).isEqualTo(1L);
     }
 
+    @Test
+    void resourceAndLocationCountDistinctAssigneesAcrossGroupChanges() {
+        UUID userEntraId = UUID.fromString("10000000-0000-0000-0000-000000000001");
+        saveActiveUserMembership(userEntraId, UUID.fromString("20000000-0000-0000-0000-000000000002"), ORG_ID);
+        saveActiveUserMembership(userEntraId, RESOURCE_ENTRA_ID, ORG_ID);
+
+        assertThat(service.recalculateAssignedResourcesForResource(RESOURCE_ID)).isTrue();
+
+        assertThat(resourceRepository.findById(RESOURCE_ID).orElseThrow().getNumberOfResourcesAssigned()).isEqualTo(1L);
+        assertThat(arlRepository.findByApplicationResourceIdAndOrgUnitId(RESOURCE_ID, ORG_ID)
+                .getFirst().getNumberOfResourcesAssigned()).isEqualTo(1L);
+    }
+
     private void saveActiveUserMembership(UUID userEntraId) {
+        saveActiveUserMembership(userEntraId, RESOURCE_ENTRA_ID, null);
+    }
+
+    private void saveActiveUserMembership(UUID userEntraId, UUID groupEntraId, String orgUnitId) {
         UserEntraMembership membership = UserEntraMembership.builder()
                 .userEntraId(userEntraId)
-                .resourceEntraId(RESOURCE_ENTRA_ID)
+                .resourceEntraId(groupEntraId)
                 .membershipStatus(MembershipStatus.ACTIVE)
                 .entraStatus(EntraMembershipSyncStatus.MEMBERSHIP_CONFIRMED)
                 .build();
@@ -207,9 +224,11 @@ class LicenseEnforcementServiceConcurrencyTest extends DatabaseIntegrationTest {
         flattenedAssignmentRepository.saveAndFlush(FlattenedAssignment.builder()
                 .assignmentId(userEntraId.getLeastSignificantBits())
                 .resourceRef(RESOURCE_ID)
+                .applicationResourceLocationOrgUnitId(orgUnitId)
                 .identityProviderUserObjectId(userEntraId)
-                .identityProviderGroupObjectId(RESOURCE_ENTRA_ID)
+                .identityProviderGroupObjectId(groupEntraId)
                 .userEntraMembership(membership)
                 .build());
     }
+
 }
