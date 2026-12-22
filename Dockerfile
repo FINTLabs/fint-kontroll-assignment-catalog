@@ -1,4 +1,4 @@
-FROM gradle:9.9.4-jdk25-noble@sha256:a00f2904c0fad9e05eaec9ea81ba7bf31e9e786371b79f233a50709129e1529b as builder
+FROM gradle:9.9.4-jdk25-noble@sha256:7937eab684fdb57f8d6ab1a4cc144f649de8c3c5871dd5d81be9f03ff16e01f6 as builder
 USER root
 COPY . .
 RUN gradle -x test --no-daemon build
