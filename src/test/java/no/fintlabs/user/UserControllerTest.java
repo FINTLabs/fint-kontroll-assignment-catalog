@@ -9,8 +9,8 @@ import no.fintlabs.slack.SlackMessenger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -46,25 +46,25 @@ public class UserControllerTest {
 
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private AssignmentUserService assigmentUserServiceMock;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaServiceMock;
 
-    @MockBean
+    @MockitoBean
     private SlackMessenger slackMessengerMock;
 
     @Autowired
     private WebApplicationContext context;
 
-    @MockBean
+    @MockitoBean
     private Tracer tracer;
 
-    @MockBean
+    @MockitoBean
     private RequestBodyLogging requestBodyLogging;
 
-    @MockBean
+    @MockitoBean
     private ProblemDetailFactory problemDetailFactory;
 
     private final static String ID_TOKEN = "dummyToken";

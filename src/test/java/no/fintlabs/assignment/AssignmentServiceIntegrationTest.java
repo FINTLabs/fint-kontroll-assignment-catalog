@@ -24,8 +24,8 @@ import no.fintlabs.user.UserRepository;
 import no.fintlabs.util.AuthenticationUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.client.RestTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -54,7 +54,7 @@ public class AssignmentServiceIntegrationTest extends DatabaseIntegrationTest {
     @Autowired
     private RoleRepository roleRepository;
 
-    @MockBean
+    @MockitoBean
     private UserRepository userRepository;
 
     @Autowired
@@ -63,16 +63,16 @@ public class AssignmentServiceIntegrationTest extends DatabaseIntegrationTest {
     @Autowired
     private FlattenedAssignmentService flattenedAssignmentService;
 
-    @MockBean
+    @MockitoBean
     private FlattenedDeviceAssignmentService flattenedDeviceAssignmentService;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerService;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaService;
 
-    @MockBean
+    @MockitoBean
     private ApplicationResourceLocationService applicationResourceLocationService;
 
     @Autowired
@@ -87,10 +87,10 @@ public class AssignmentServiceIntegrationTest extends DatabaseIntegrationTest {
     @Autowired
     private AuthenticationUtil authenticationUtil;
 
-    @MockBean
+    @MockitoBean
     private LicenseEnforcementService licenseEnforcementService;
 
-    @MockBean
+    @MockitoBean
     private ResourceAssignmentValidator resourceAssignmentValidator;
 
 

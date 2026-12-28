@@ -11,8 +11,8 @@ import no.fintlabs.entra.membership.MembershipStatus;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +28,7 @@ class EntraMembershipBatchPersistenceTest {
 
     @Autowired private DeviceEntraMembershipRepository repository;
     @Autowired private EntraGroupDeviceMembershipProcessor processor;
-    @MockBean private DeviceEntraMembershipPublisher publisher;
+    @MockitoBean private DeviceEntraMembershipPublisher publisher;
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

@@ -12,9 +12,10 @@ import no.fintlabs.slack.SlackMessenger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -40,41 +41,42 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ResourceController.class)
+@Import({ProblemDetailFactory.class, ExceptionMappingRegistry.class})
 public class ResourceControllerTest {
 
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private ResourceResponseFactory resourceResponseFactoryMock;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaServiceMock;
 
-    @MockBean
+    @MockitoBean
     private AssignmentResourceService assignmentResourceServiceMock;
 
-    @MockBean
+    @MockitoBean
     private ResourceService resourceServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DeviceAssignmentService deviceAssignmentServiceMock;
 
-    @MockBean
+    @MockitoBean
     private AuthManager authManagerMock;
 
-    @MockBean
+    @MockitoBean
     private SlackMessenger slackMessengerMock;
 
-    @MockBean
+    @MockitoBean
     private Tracer tracer;
 
-    @MockBean
+    @MockitoBean
     private RequestBodyLogging requestBodyLogging;
 
-    @SpyBean
+    @MockitoSpyBean
     private ProblemDetailFactory problemDetailFactory;
 
-    @SpyBean
+    @MockitoSpyBean
     private ExceptionMappingRegistry exceptionMappingRegistry;
 
     @Autowired

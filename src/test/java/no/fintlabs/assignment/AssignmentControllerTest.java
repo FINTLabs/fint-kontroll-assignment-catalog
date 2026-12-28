@@ -22,9 +22,10 @@ import no.fintlabs.slack.SlackMessenger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -60,59 +61,60 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AssignmentController.class)
+@Import({ProblemDetailFactory.class, ExceptionMappingRegistry.class})
 public class AssignmentControllerTest {
 
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private AssignmentService assignmentServiceMock;
 
-    @MockBean
+    @MockitoBean
     private ResourceService resourceServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DeviceAssignmentService deviceAssignmentServiceMock;
 
-    @MockBean
+    @MockitoBean
     private FlattenedDeviceAssignmentService flattenedDeviceAssignmentServiceMock;
 
-    @MockBean
+    @MockitoBean
     private DeviceGroupRepository deviceGroupRepositoryMock;
 
-    @MockBean
+    @MockitoBean
     private AssignmentResponseFactory assignmentResponseFactoryMock;
 
-    @MockBean
+    @MockitoBean
     private FlattenedAssignmentService flattenedAssignmentServiceMock;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipRepublisher membershipRepublisherMock;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerServiceMock;
 
-    @MockBean
+    @MockitoBean
     private MembershipService membershipServiceMock;
 
-    @MockBean
+    @MockitoBean
     private AuthManager authManagerMock;
 
-    @MockBean
+    @MockitoBean
     private UpdateAssignedResourcesService updateAssignedResourcesServiceMock;
 
-    @MockBean
+    @MockitoBean
     private SlackMessenger slackMessengerMock;
 
-    @MockBean
+    @MockitoBean
     private Tracer tracer;
 
-    @MockBean
+    @MockitoBean
     private RequestBodyLogging requestBodyLogging;
 
-    @SpyBean
+    @MockitoSpyBean
     private ProblemDetailFactory problemDetailFactory;
 
-    @SpyBean
+    @MockitoSpyBean
     private ExceptionMappingRegistry exceptionMappingRegistry;
 
     @Autowired

@@ -19,9 +19,9 @@ import no.fintlabs.resource.ResourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
  * Integration tests in the same "shape" as AssignmentServiceIntegrationTest:
  * - @DataJpaTest + @Import(service under test)
  * - Real repositories for persistence assertions
- * - @MockBean for external collaborators
+ * - @MockitoBean for external collaborators
  */
 @DataJpaTest
 @Testcontainers
@@ -76,10 +76,10 @@ class FlattenedDeviceAssignmentServiceIntegrationTest extends DatabaseIntegratio
     @Autowired
     private DeviceGroupMembershipRepository deviceGroupMembershipRepository;
 
-    @MockBean
+    @MockitoBean
     private DeviceEntraMembershipPublisher deviceAssigmentEntityProducerService;
 
-    @MockBean
+    @MockitoBean
     private LicenseEnforcementService licenseEnforcementService;
 
     Long deviceId, deviceGroupId, assignmentId;
