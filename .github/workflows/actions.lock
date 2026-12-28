@@ -16,6 +16,10 @@ workflows:
         - 'docker/build-push-action@v7.4.0'
         - 'docker/login-action@v4.8.0'
         - 'docker/metadata-action@v6.2.0'
+    '.github/workflows/CI.yaml':
+        - 'actions/checkout@v7.0.1'
+        - 'docker/build-push-action@v7.4.0'
+        - 'docker/login-action@v4.8.0'
     '.github/workflows/MD.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
