@@ -22,7 +22,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
@@ -61,37 +61,37 @@ public class FlattenedAssignmentReportProducerIntegrationTest extends DatabaseIn
     @Autowired
     private FlattenedAssignmentReportService flattenedAssignmentReportService;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerService;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaService;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipRepublisher userEntraMembershipRepublisher;
 
-    @MockBean
+    @MockitoBean
     private ResourceAvailabilityProducerService resourceAvailabilityProducerService;
 
-    @MockBean
+    @MockitoBean
     private AuthorizationUtil authorizationUtil;
 
-    @MockBean
+    @MockitoBean
     private RestTemplateOpaProvider restTemplateOpaProvider;
 
-    @MockBean
+    @MockitoBean
     private OpaApiClient opaApiClient;
 
-    @MockBean
+    @MockitoBean
     private Tracer tracer;
 
-    @MockBean
+    @MockitoBean
     private FintKontrollSecurityConfig fintKontrollSecurityConfig;
 
-    @MockBean
+    @MockitoBean
     private AsyncConfig asyncConfig;
 
-    @MockBean
+    @MockitoBean
     private SlackMessenger slackMessenger;
 
     private static final String topic = "testorg.testdomain.entity.flattened-assignment-reporting";

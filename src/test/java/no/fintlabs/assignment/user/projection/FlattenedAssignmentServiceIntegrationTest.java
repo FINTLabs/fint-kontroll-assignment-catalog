@@ -14,8 +14,8 @@ import no.fintlabs.opa.OpaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -42,13 +42,13 @@ public class FlattenedAssignmentServiceIntegrationTest extends DatabaseIntegrati
     private FlattenedAssignmentRepository flattenedAssignmentRepository;
     @Autowired
     private UserEntraMembershipRepository userEntraMembershipRepository;
-    @MockBean
+    @MockitoBean
     private FlattenedAssignmentMembershipService flattenedAssignmentMembershipService;
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerService;
-    @MockBean
+    @MockitoBean
     private LicenseEnforcementService licenseEnforcementService;
-//    @MockBean
+//    @MockitoBean
 //    private OpaService opaService;
 
 

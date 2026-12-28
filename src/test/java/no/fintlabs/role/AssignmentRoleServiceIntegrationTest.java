@@ -20,8 +20,8 @@ import no.fintlabs.user.User;
 import no.fintlabs.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,13 +47,13 @@ public class AssignmentRoleServiceIntegrationTest extends DatabaseIntegrationTes
     @Autowired
     private FlattenedAssignmentService flattenedAssignmentService;
 
-    @MockBean
+    @MockitoBean
     private FlattenedDeviceAssignmentService flattenedDeviceAssignmentService;
 
-    @MockBean
+    @MockitoBean
     private ApplicationResourceLocationService applicationResourceLocationService;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerService;
 
     @Autowired
@@ -62,7 +62,7 @@ public class AssignmentRoleServiceIntegrationTest extends DatabaseIntegrationTes
     @Autowired
     private AssignmentRepository assignmentRepository;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaService;
 
     @Autowired
@@ -71,10 +71,10 @@ public class AssignmentRoleServiceIntegrationTest extends DatabaseIntegrationTes
     @Autowired
     private RoleRepository roleRepository;
 
-    @MockBean
+    @MockitoBean
     private LicenseEnforcementService licenseEnforcementService;
 
-    @MockBean
+    @MockitoBean
     private ResourceAssignmentValidator resourceAssignmentValidator;
 
     @Test

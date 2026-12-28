@@ -28,9 +28,9 @@ import no.fintlabs.user.User;
 import no.fintlabs.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -58,7 +58,7 @@ public class AssignmentResourceServiceIntegrationTest extends DatabaseIntegratio
     @Autowired
     private FlattenedAssignmentService flattenedAssignmentService;
 
-    @MockBean
+    @MockitoBean
     private FlattenedDeviceAssignmentService flattenedDeviceAssignmentService;
 
     @Autowired
@@ -69,15 +69,15 @@ public class AssignmentResourceServiceIntegrationTest extends DatabaseIntegratio
     @Autowired
     private AssignmentRepository assignmentRepository;
 
-    @MockBean
+    @MockitoBean
     private ApplicationResourceLocationService applicationResourceLocationService;
 
-    @MockBean
+    @MockitoBean
     private UserEntraMembershipPublisher assigmentEntityProducerService;
 
-    @MockBean
+    @MockitoBean
     private OpaService opaService;
-    @MockBean
+    @MockitoBean
     private AuthorizationUtil authorizationUtil;
 
     @Autowired
@@ -98,10 +98,10 @@ public class AssignmentResourceServiceIntegrationTest extends DatabaseIntegratio
     @Autowired
     private TestEntityManager testEntityManager;
 
-    @MockBean
+    @MockitoBean
     private LicenseEnforcementService licenseEnforcementService;
 
-    @MockBean
+    @MockitoBean
     private ResourceAssignmentValidator resourceAssignmentValidator;
 
     private final String varfk = "varfk";
