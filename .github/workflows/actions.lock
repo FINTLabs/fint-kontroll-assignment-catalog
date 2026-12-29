@@ -11,7 +11,7 @@ workflows:
         - 'azure/k8s-artifact-substitute@v2.0.0'
         - 'azure/k8s-bake@v4.1.1'
         - 'azure/k8s-deploy@v7.0.1'
-        - 'azure/login@v3.1.0'
+        - 'azure/login@v3.1.1'
         - 'azure/use-kubelogin@v1'
         - 'docker/build-push-action@v7.4.0'
         - 'docker/login-action@v4.8.0'
@@ -28,7 +28,7 @@ workflows:
         - 'azure/k8s-artifact-substitute@v2.0.0'
         - 'azure/k8s-bake@v4.1.1'
         - 'azure/k8s-deploy@v7.0.1'
-        - 'azure/login@v3.1.0'
+        - 'azure/login@v3.1.1'
         - 'azure/use-kubelogin@v1'
         - 'docker/build-push-action@v7.4.0'
         - 'docker/login-action@v4.8.0'
@@ -69,9 +69,9 @@ dependencies:
         commit: 'sha1-bf1ec05e1d736ac4ac70bae889d3ec48c79e2213'
         owner_id: 6844498
         repo_id: 206295157
-    'azure/login@v3.1.0':
-        ref: 'v3.1.0'
-        commit: 'sha1-a641126d1b8aa4d1fa005f4f92df94a3a4c4c906'
+    'azure/login@v3.1.1':
+        ref: 'v3.1.1'
+        commit: 'sha1-dd104cccd42cbd608de2c6d3d0c5822097a29b4e'
         owner_id: 6844498
         repo_id: 210798615
     'azure/use-kubelogin@v1':
